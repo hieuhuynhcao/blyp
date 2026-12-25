@@ -14,7 +14,7 @@ struct GeneralSettingsView: View {
         Form {
             Section {
                 Toggle(isOn: $isEnabled) {
-                    SettingsLabel(symbol: "power", color: .green, title: "Enable TypeTide")
+                    SettingsLabel(symbol: "power", color: .green, title: "Enable Blyp")
                 }
                 .onChange(of: isEnabled) { _, _ in
                     TriggerController.shared.applyEnabledState()

@@ -55,7 +55,7 @@ enum ShortcutRegistrationStatus: Equatable {
 
     var message: String {
         switch self {
-        case .inactive: return "TypeTide is off"
+        case .inactive: return "Blyp is off"
         case .notConfigured: return "Not set"
         case .registered: return "Registered"
         case .duplicate: return "Must be different from the other shortcut"
@@ -102,7 +102,7 @@ struct ShortcutEventDebouncer {
 
 final class GlobalShortcutCenter {
     static let shared = GlobalShortcutCenter()
-    private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.xnu.typetide",
+    private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.hansel.blyp",
                                 category: "GlobalShortcuts")
 
     private var hotKeyRefs: [UInt32: EventHotKeyRef] = [:]

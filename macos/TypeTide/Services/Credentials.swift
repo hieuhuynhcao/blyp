@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 enum Credentials {
-    private static let service = "com.xnu.typetide"
+    private static let service = "com.hansel.blyp"
     private static let cloudAPIKeyAccount = "cloud-api-key"
 
     static func cloudAPIKey() -> String {

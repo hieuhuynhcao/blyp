@@ -22,7 +22,7 @@ final class TranslationService {
         if let providerOverride { return providerOverride }
 #endif
         switch AppSettings.backend {
-        case .builtIn: return LocalTranslationProvider()
+        case .apple: return AppleTranslationProvider()
         case .ollama: return OllamaProvider()
         case .openai: return OpenAIProvider()
         }

@@ -49,14 +49,14 @@ struct StoredShortcutPreference: Codable {
 
 /// 翻译后端
 enum TranslationBackend: String, CaseIterable, Identifiable {
-    case builtIn
+    case apple
     case ollama
     case openai
 
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .builtIn: return "Built-in (Offline)"
+        case .apple: return "Apple (Offline)"
         case .ollama: return "Ollama"
         case .openai: return "OpenAI-compatible"
         }
@@ -177,7 +177,7 @@ enum AppSettings {
     }
 
     static var backend: TranslationBackend {
-        get { TranslationBackend(rawValue: d.string(forKey: Keys.backend) ?? "") ?? .builtIn }
+        get { TranslationBackend(rawValue: d.string(forKey: Keys.backend) ?? "") ?? .apple }
         set { d.set(newValue.rawValue, forKey: Keys.backend) }
     }
 

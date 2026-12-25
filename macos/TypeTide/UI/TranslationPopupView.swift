@@ -102,7 +102,7 @@ struct TranslationPopupView: View {
                 .scaledToFit()
                 .frame(width: 14, height: 14)
                 .foregroundStyle(TypeTideTheme.accent)
-            Text("TypeTide")
+            Text("Blyp")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.secondary)
             Spacer()
@@ -297,9 +297,8 @@ private struct TideParticleWave: View {
 
                     let radius = CGFloat(1.2 + Double((index * 7) % 5) * 0.27)
                     let fade = max(0.15, 0.78 - Double(trail) * 0.13)
-                    let color = index.isMultiple(of: 3)
-                        ? Color.cyan.opacity(fade)
-                        : TypeTideTheme.accent.opacity(fade)
+                    let colors = TypeTideTheme.brandColors
+                    let color = colors[index % colors.count].opacity(fade)
                     graphics.fill(
                         Path(ellipseIn: CGRect(x: x - radius, y: y - radius,
                                               width: radius * 2, height: radius * 2)),

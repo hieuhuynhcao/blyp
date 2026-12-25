@@ -18,7 +18,19 @@ private struct MockStreamingProvider: TranslationProvider {
 
 @MainActor
 final class SelectionTranslationReplacementE2ETests: XCTestCase {
+    private let languageKeys = ["sourceLanguage", "targetLanguage"]
+    private var savedLanguages: [Any?] = []
+
+    override func setUp() async throws {
+        try await super.setUp()
+        // The scenario is Chinese → English; don't depend on the app's default pair.
+        savedLanguages = languageKeys.map { UserDefaults.standard.object(forKey: $0) }
+        LanguageConfig.sourceLanguage = .chinese
+        LanguageConfig.targetLanguage = .english
+    }
+
     override func tearDown() async throws {
+        for (key, value) in zip(languageKeys, savedLanguages) { UserDefaults.standard.set(value, forKey: key) }
         PopupController.shared.close()
         TranslationService.shared.providerOverride = nil
         TextReplacer.replacementOverride = nil

@@ -25,6 +25,7 @@ struct TypeTideApp: App {
 @MainActor
 enum SettingsOpener {
     private static var windowController: NSWindowController?
+    private static var closeObserver: NSObjectProtocol?
 
     static func open() {
         NSApp.activate(ignoringOtherApps: true)
@@ -36,7 +37,7 @@ enum SettingsOpener {
                 backing: .buffered,
                 defer: false
             )
-            window.title = "TypeTide Settings"
+            window.title = "Blyp Settings"
             window.contentViewController = host
             window.isReleasedWhenClosed = false
             window.setFrameAutosaveName("TypeTideSettingsWindow")
@@ -47,6 +48,16 @@ enum SettingsOpener {
                                          height: max(560, contentSize.height)))
             window.center()
             windowController = NSWindowController(window: window)
+            // Release the window and its views once closed.
+            closeObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window, queue: .main
+            ) { _ in
+                Task { @MainActor in
+                    if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
+                    closeObserver = nil
+                    windowController = nil
+                }
+            }
         }
         windowController?.showWindow(nil)
         windowController?.window?.makeKeyAndOrderFront(nil)
@@ -72,13 +83,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         startTideDemoIfRequested()
 #endif
 
-        // 若配置的 Ollama 模型未安装，自动挑一个已装模型（避免开箱即败）
-        Task { @MainActor in
-            if let model = await OllamaModelResolver.ensureValidDefault(), AppSettings.backend == .ollama {
-                await OllamaModelResolver.preload(model)
-            }
-        }
-
         // 首次启动：打开设置窗口，让用户立刻看到界面并完成配置
         if !UserDefaults.standard.bool(forKey: AppSettings.Keys.hasCompletedFirstLaunch) {
             Task { @MainActor in
@@ -88,12 +92,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        // 自动检查更新
-        Task { @MainActor in
-            if UpdateChecker.shared.shouldAutoCheck() {
-                UpdateChecker.shared.checkForUpdates(silent: true)
-            }
-        }
+#if BENCHMARK
+        Benchmark.run()
+#endif
     }
 
     /// App 已在运行时被再次打开（Finder/启动台双击）：没有可见窗口就打开设置，
@@ -113,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             image.isTemplate = true
             button.image = image
             button.imageScaling = .scaleProportionallyDown
-            button.toolTip = "TypeTide"
+            button.toolTip = "Blyp"
         }
         statusMenu.autoenablesItems = false
         statusMenu.delegate = self
@@ -125,15 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func rebuildStatusMenu() {
         statusMenu.removeAllItems()
 
-        if UpdateChecker.shared.hasNewVersion {
-            let update = NSMenuItem(title: "New update available", action: #selector(openUpdate), keyEquivalent: "")
-            update.target = self
-            update.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)
-            statusMenu.addItem(update)
-            statusMenu.addItem(.separator())
-        }
-
-        let enabled = NSMenuItem(title: AppSettings.isEnabled ? "TypeTide is On" : "TypeTide is Off",
+        let enabled = NSMenuItem(title: AppSettings.isEnabled ? "Blyp is On" : "Blyp is Off",
                                  action: #selector(toggleEnabled), keyEquivalent: "")
         enabled.target = self
         enabled.state = AppSettings.isEnabled ? .on : .off
@@ -156,7 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         statusMenu.addItem(settings)
 
-        let quit = NSMenuItem(title: "Quit TypeTide", action: #selector(quitApp), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Blyp", action: #selector(quitApp), keyEquivalent: "q")
         quit.keyEquivalentModifierMask = [.command]
         quit.target = self
         quit.image = NSImage(systemSymbolName: "power", accessibilityDescription: nil)
@@ -169,7 +162,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         rebuildStatusMenu()
     }
 
-    @objc private func openUpdate() { UpdateChecker.shared.openReleasesPage() }
     @objc private func openSettings() { SettingsOpener.open() }
     @objc private func quitApp() { NSApp.terminate(nil) }
 

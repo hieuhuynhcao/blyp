@@ -13,8 +13,6 @@ final class LanguageAndCacheTests: XCTestCase {
         let route = TranslationRouting.resolve(text: "The quick brown fox jumps over the lazy dog.",
             mode: .auto, isWrite: false, native: vietnamese, foreign: .english)
         XCTAssertEqual(route, TranslationRoute(source: .english, target: vietnamese))
-        let prompt = try LocalTranslationPrompt.make(.init(text: "Hello", source: .english, target: vietnamese))
-        XCTAssertTrue(prompt.contains("English (en) to Vietnamese (vi) translator"))
     }
 
     @MainActor

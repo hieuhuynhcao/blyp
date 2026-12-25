@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct BackendSettingsView: View {
-    @AppStorage(AppSettings.Keys.backend) private var backendRaw = TranslationBackend.builtIn.rawValue
+    @AppStorage(AppSettings.Keys.backend) private var backendRaw = TranslationBackend.apple.rawValue
     @AppStorage(AppSettings.Keys.openAIBaseURL) private var openAIBaseURL = "https://api.openai.com/v1"
     @State private var openAIKey = AppSettings.openAIKey
     @AppStorage(AppSettings.Keys.openAIModel) private var openAIModel = "gpt-4o-mini"
@@ -55,9 +55,9 @@ struct BackendSettingsView: View {
                 } header: {
                     SettingsSectionHeader(symbol: "cloud.fill", color: .indigo, title: "OpenAI-compatible")
                 }
-            } else if backendRaw == TranslationBackend.builtIn.rawValue {
-                Section { BuiltInModelSettingsView() } header: {
-                    SettingsSectionHeader(symbol: "cpu", color: .green, title: "Built-in translation", subtitle: "Runs privately on this Mac")
+            } else if backendRaw == TranslationBackend.apple.rawValue {
+                Section { AppleTranslationSettingsView() } header: {
+                    SettingsSectionHeader(symbol: "cpu", color: .green, title: "Apple Translation", subtitle: "Runs privately on this Mac")
                 }
             } else {
                 Section {
@@ -109,7 +109,7 @@ struct BackendSettingsView: View {
                         .disabled(isLoadingModels)
                     }
                     SettingsNote(
-                        text: "Ollama processes selected text on this Mac. TypeTide does not send it to a TypeTide service.",
+                        text: "Ollama processes selected text on this Mac. Blyp does not send it anywhere else.",
                         symbol: "hand.raised.fill",
                         tint: .green
                     )

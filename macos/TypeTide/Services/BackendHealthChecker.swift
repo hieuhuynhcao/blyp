@@ -27,9 +27,10 @@ enum BackendHealthChecker {
         do {
             // Fixed synthetic text: health checks never use clipboard or selected content.
             for try await delta in TranslationService.shared.stream(
-                text: "TypeTide health check",
+                text: "This is a connection test.",
                 from: .english,
-                to: .chinese,
+                to: LanguageConfig.sourceLanguage == .english
+                    ? LanguageConfig.targetLanguage : LanguageConfig.sourceLanguage,
                 style: .faithful
             ) {
                 if !delta.isEmpty, firstToken == nil { firstToken = .now }

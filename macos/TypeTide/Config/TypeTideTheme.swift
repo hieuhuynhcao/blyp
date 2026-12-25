@@ -5,6 +5,14 @@ import SwiftUI
 /// brand, spacing, status and custom chrome across the app.
 enum TypeTideTheme {
     static let accent = Color(red: 0x7C / 255, green: 0x5C / 255, blue: 0xFF / 255)
+    /// Icon gradient, for small highlights only (translating, selected); never behind text.
+    static let brandColors: [Color] = [
+        Color(red: 0xFF / 255, green: 0x9A / 255, blue: 0x5A / 255),
+        Color(red: 0xF2 / 255, green: 0x5F / 255, blue: 0xB5 / 255),
+        accent,
+        Color(red: 0x4F / 255, green: 0x9D / 255, blue: 0xFF / 255),
+        Color(red: 0x3F / 255, green: 0xE0 / 255, blue: 0xD0 / 255)
+    ]
     static let accentSoft = accent.opacity(0.12)
 
     static let success = Color.green

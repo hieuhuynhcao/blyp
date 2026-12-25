@@ -4,7 +4,7 @@ struct FirstLaunchView: View {
     let openSection: (PreferencesSection) -> Void
     let finish: () -> Void
 
-    @AppStorage(AppSettings.Keys.backend) private var backendRaw = TranslationBackend.builtIn.rawValue
+    @AppStorage(AppSettings.Keys.backend) private var backendRaw = TranslationBackend.apple.rawValue
     @State private var hasPermission = AccessibilityPermission.isGranted
     @State private var backendResult: BackendHealthResult?
     @State private var isTestingBackend = false
@@ -25,7 +25,7 @@ struct FirstLaunchView: View {
                         .scaledToFit()
                         .frame(width: 52, height: 52)
                         .accessibilityHidden(true)
-                    Text("Welcome to TypeTide").font(.largeTitle.bold())
+                    Text("Welcome to Blyp").font(.largeTitle.bold())
                     Text("Complete these checks once so global translation works reliably in every app.")
                         .font(.body)
                         .foregroundStyle(.secondary)
@@ -58,15 +58,15 @@ struct FirstLaunchView: View {
                 setupRow(
                     step: 2,
                     title: "Translation backend",
-                    detail: backendResult?.message ?? "Download the built-in model below, or configure Ollama/API, then test with synthetic text.",
+                    detail: backendResult?.message ?? "Uses Apple Translation by default. Download its languages below if needed, or configure Ollama/API, then test with synthetic text.",
                     ready: backendReady,
                     action: { Task { await testBackend() } },
                     actionLabel: isTestingBackend ? "Testing…" : "Test Connection"
                 )
                 .disabled(isTestingBackend)
 
-                if backendRaw == TranslationBackend.builtIn.rawValue {
-                    BuiltInModelSettingsView()
+                if backendRaw == TranslationBackend.apple.rawValue {
+                    AppleTranslationSettingsView()
                 }
 
                 setupRow(
