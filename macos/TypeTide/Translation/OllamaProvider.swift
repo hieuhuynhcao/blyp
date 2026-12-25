@@ -9,31 +9,31 @@ import Foundation
 
 struct OllamaProvider: TranslationProvider {
     let id = "ollama"
-    let host: String
-    let port: Int
+    let baseURL: String
     let model: String
-    var cacheIdentity: String { [id, "\(host):\(port)", model].joined(separator: "\u{1F}") }
+    let temperature: Double?
+    var cacheIdentity: String {
+        [id, baseURL.trimmingTrailingSlash, model, temperature.map { "\($0)" } ?? "default"].joined(separator: "\u{1F}")
+    }
 
-    init(host: String = AppSettings.ollamaHost,
-         port: Int = AppSettings.ollamaPort,
-         model: String = AppSettings.ollamaModel) {
-        self.host = host
-        self.port = port
+    init(baseURL: String = OllamaConfig.baseURL, model: String, temperature: Double? = 0.3) {
+        self.baseURL = baseURL
         self.model = model
+        self.temperature = temperature
     }
 
     func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> {
         let model = self.model
-        let host = self.host
-        let port = self.port
+        let temperature = self.temperature
         return AsyncThrowingStream { continuation in
             let task = Task {
                 guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    continuation.finish(throwing: TranslationError.notConfigured("Missing Ollama model"))
+                    continuation.finish(throwing: TranslationError.notConfigured("Missing Ollama model. Choose one in Settings → LLMs."))
                     return
                 }
-                guard let url = URL(string: "\(host):\(port)/api/generate") else {
-                    continuation.finish(throwing: TranslationError.notConfigured("Invalid Ollama host"))
+                let url: URL
+                do { url = try Endpoint.url(baseURL, path: "/api/generate") } catch {
+                    continuation.finish(throwing: error)
                     return
                 }
                 let prompt = TranslationPrompt.plain(request.text, target: request.target, source: request.source, style: request.style,
@@ -41,22 +41,21 @@ struct OllamaProvider: TranslationProvider {
                 do {
                     do {
                         try await performOllamaRequest(
-                            url: url, model: model, prompt: prompt, disableThinking: true,
+                            url: url, model: model, prompt: prompt, temperature: temperature, disableThinking: true,
                             continuation: continuation)
                     } catch let error as OllamaHTTPError where error.statusCode == 400 && !Task.isCancelled {
                         // 老版本 Ollama 不认识 think 字段；与 Windows 一致，去掉后兼容重试。
                         try await performOllamaRequest(
-                            url: url, model: model, prompt: prompt, disableThinking: false,
+                            url: url, model: model, prompt: prompt, temperature: temperature, disableThinking: false,
                             continuation: continuation)
                     }
                     continuation.finish()
                 } catch {
                     let message: String
                     if let httpError = error as? OllamaHTTPError {
-                        message = providerMessage(from: httpError.body)
-                            ?? "Ollama returned HTTP \(httpError.statusCode)"
+                        message = Endpoint.message(status: httpError.statusCode, detail: providerError(from: httpError.body))
                     } else {
-                        message = error.localizedDescription
+                        message = Endpoint.message(for: error, url: url)
                     }
                     continuation.finish(throwing: TranslationError.network(message))
                 }
@@ -75,19 +74,18 @@ private func performOllamaRequest(
     url: URL,
     model: String,
     prompt: String,
+    temperature: Double?,
     disableThinking: Bool,
     continuation: AsyncThrowingStream<String, Error>.Continuation
 ) async throws {
+    var options: [String: Any] = ["top_p": OllamaConfig.topP, "top_k": OllamaConfig.topK]
+    if let temperature { options["temperature"] = temperature }
     var body: [String: Any] = [
         "model": model,
         "prompt": prompt,
         "stream": true,
         "keep_alive": "10m",
-        "options": [
-            "temperature": OllamaConfig.temperature,
-            "top_p": OllamaConfig.topP,
-            "top_k": OllamaConfig.topK
-        ]
+        "options": options
     ]
     if disableThinking { body["think"] = false }
 
@@ -117,14 +115,7 @@ private func performOllamaRequest(
         if let delta = json["response"] as? String, !delta.isEmpty {
             continuation.yield(delta)
         }
+        if json["done"] as? Bool == true { return }
     }
-}
-
-private func providerMessage(from body: String) -> String? {
-    guard let data = body.data(using: .utf8),
-          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : String(trimmed.prefix(500))
-    }
-    return json["error"] as? String ?? json["message"] as? String
+    if !Task.isCancelled { throw TranslationError.network(Endpoint.interrupted) }
 }

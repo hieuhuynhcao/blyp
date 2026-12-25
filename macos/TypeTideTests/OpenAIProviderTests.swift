@@ -9,7 +9,7 @@ final class OpenAIProviderTests: XCTestCase {
             for try await _ in provider.stream(.init(text: "hello", source: .english, target: .chinese)) {}
             XCTFail("Expected missing-key error")
         } catch let error as TranslationError {
-            XCTAssertEqual(error.errorDescription, "Missing OpenAI API key")
+            XCTAssertEqual(error.errorDescription, "Missing API key. Add it in Settings → LLMs.")
         } catch {
             XCTFail("Unexpected error: \(error)")
         }

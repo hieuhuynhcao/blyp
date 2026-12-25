@@ -13,14 +13,16 @@ struct OpenAIProvider: TranslationProvider {
     let baseURL: String
     let apiKey: String
     let model: String
-    var cacheIdentity: String { [id, baseURL.trimmingTrailingSlash, model].joined(separator: "\u{1F}") }
+    let temperature: Double?
+    var cacheIdentity: String {
+        [id, baseURL.trimmingTrailingSlash, model, temperature.map { "\($0)" } ?? "default"].joined(separator: "\u{1F}")
+    }
 
-    init(baseURL: String = AppSettings.openAIBaseURL,
-         apiKey: String = AppSettings.openAIKey,
-         model: String = AppSettings.openAIModel) {
+    init(baseURL: String, apiKey: String, model: String, temperature: Double? = 0.3) {
         self.baseURL = baseURL
         self.apiKey = apiKey
         self.model = model
+        self.temperature = temperature
     }
 
     func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> {
@@ -29,33 +31,29 @@ struct OpenAIProvider: TranslationProvider {
         let model = self.model
         return AsyncThrowingStream { continuation in
             let task = Task {
-                guard !apiKey.isEmpty else {
-                    continuation.finish(throwing: TranslationError.notConfigured("Missing OpenAI API key"))
+                let url: URL
+                do { url = try Endpoint.url(baseURL, path: "/chat/completions") } catch {
+                    continuation.finish(throwing: error)
                     return
                 }
-                guard !baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    continuation.finish(throwing: TranslationError.notConfigured("Missing OpenAI-compatible base URL"))
+                // Servers on this Mac (LM Studio, llama.cpp…) usually have no key.
+                guard !apiKey.isEmpty || Endpoint.isLoopback(baseURL) else {
+                    continuation.finish(throwing: TranslationError.notConfigured("Missing API key. Add it in Settings → LLMs."))
                     return
                 }
-                guard let url = URL(string: baseURL.trimmingTrailingSlash + "/chat/completions") else {
-                    continuation.finish(throwing: TranslationError.notConfigured("Invalid base URL"))
-                    return
-                }
-                guard url.scheme?.lowercased() == "https" || isLoopback(url.host) else {
-                    continuation.finish(throwing: TranslationError.notConfigured(
-                        "Refusing to send an API key over an insecure HTTP connection"))
+                guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    continuation.finish(throwing: TranslationError.notConfigured("Missing model name. Add it in Settings → LLMs."))
                     return
                 }
 
                 var req = URLRequest(url: url)
                 req.httpMethod = "POST"
                 req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+                if !apiKey.isEmpty { req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
 
-                let body: [String: Any] = [
+                var body: [String: Any] = [
                     "model": model,
                     "stream": true,
-                    "temperature": 0.3,
                     "messages": [
                         ["role": "system", "content": TranslationPrompt.system(target: request.target, source: request.source, style: request.style,
                                                                                     prompt: request.prompt, boundary: request.boundary,
@@ -63,6 +61,7 @@ struct OpenAIProvider: TranslationProvider {
                         ["role": "user", "content": TranslationPrompt.user(request.text, target: request.target, boundary: request.boundary)]
                     ]
                 ]
+                if let temperature = self.temperature { body["temperature"] = temperature }
                 req.httpBody = try? JSONSerialization.data(withJSONObject: body)
 
                 do {
@@ -73,19 +72,27 @@ struct OpenAIProvider: TranslationProvider {
                             responseBody += line
                             if responseBody.count >= 16_384 { break }
                         }
-                        let detail = providerError(from: responseBody)
-                        let message = detail.map { "HTTP \(http.statusCode): \($0)" } ?? "HTTP \(http.statusCode)"
+                        let message = Endpoint.message(status: http.statusCode, detail: providerError(from: responseBody))
                         continuation.finish(throwing: TranslationError.network(message))
                         return
                     }
+                    var isComplete = false
                     for try await line in bytes.lines {
                         if Task.isCancelled { break }
-                        if line.dropFirst(5).trimmingCharacters(in: .whitespaces) == "[DONE]" { break }
-                        if let content = OpenAISSEDecoder.content(from: line) { continuation.yield(content) }
+                        guard let chunk = OpenAISSEDecoder.chunk(from: line) else { continue }
+                        if let error = chunk.error { throw TranslationError.network(error) }
+                        if let content = chunk.content { continuation.yield(content) }
+                        if chunk.finishReason == "length" {
+                            throw TranslationError.network("The model reached its length limit before finishing. Select less text or use another model.")
+                        }
+                        if chunk.finishReason != nil || chunk.isDone { isComplete = true }
+                        if chunk.isDone { break }
                     }
+                    // Without an end marker the text may stop in the middle.
+                    guard isComplete || Task.isCancelled else { throw TranslationError.network(Endpoint.interrupted) }
                     continuation.finish()
                 } catch {
-                    continuation.finish(throwing: TranslationError.network(error.localizedDescription))
+                    continuation.finish(throwing: TranslationError.network(Endpoint.message(for: error, url: url)))
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
@@ -93,25 +100,18 @@ struct OpenAIProvider: TranslationProvider {
     }
 }
 
-private func isLoopback(_ host: String?) -> Bool {
-    guard let host = host?.lowercased() else { return false }
-    return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]"
-}
-
-private func providerError(from body: String) -> String? {
-    guard let data = body.data(using: .utf8),
-          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+/// The message inside an error reply, whichever shape the server uses.
+func providerError(from body: String) -> String? {
+    guard let data = body.data(using: .utf8), let json = try? JSONSerialization.jsonObject(with: data) else {
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : String(trimmed.prefix(500))
+        return trimmed.isEmpty || trimmed.hasPrefix("<") ? nil : String(trimmed.prefix(500))
     }
-    if let error = json["error"] as? [String: Any], let message = error["message"] as? String {
-        return message
-    }
-    if let error = json["error"] as? String { return error }
-    return json["message"] as? String
+    // Gemini wraps its error in an array.
+    guard let object = json as? [String: Any] ?? (json as? [[String: Any]])?.first else { return nil }
+    return (object["error"] as? [String: Any])?["message"] as? String ?? object["error"] as? String ?? object["message"] as? String
 }
 
-private extension String {
+extension String {
     var trimmingTrailingSlash: String {
         var s = self
         while s.hasSuffix("/") { s.removeLast() }

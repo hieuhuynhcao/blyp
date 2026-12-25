@@ -143,7 +143,7 @@ final class PopupController: NSObject, NSWindowDelegate {
         let height = TranslationTextView.height(of: text, fontSize: AppSettings.popupFontSize,
                                                 width: width - Theme.Popup.inset * 2)
         let banner = model.warning == nil ? 0 : Theme.Popup.warningHeight
-        let chrome = Theme.Popup.headerHeight + Theme.Popup.footerHeight + banner
+        let chrome = Theme.Popup.headerHeight + Theme.Popup.profileHeight + Theme.Popup.footerHeight + banner
         return min(max(height + chrome, PopupLayout.minSize.height), PopupLayout.maxAutomaticHeight)
     }
 

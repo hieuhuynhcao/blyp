@@ -26,7 +26,7 @@ enum AppleTranslation {
         case .installed:
             return nil
         case .supported:
-            return "The Apple language pack for \(pair) isn't downloaded yet. Download it in Settings → Backend, then try again."
+            return "The Apple language pack for \(pair) isn't downloaded yet. Download it in Settings → LLMs, then try again."
         case .unsupported:
             return "Apple Translation doesn't support \(pair). Choose another language, or use Ollama or an API backend."
         @unknown default:

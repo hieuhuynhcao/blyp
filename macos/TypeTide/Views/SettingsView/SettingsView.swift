@@ -43,8 +43,8 @@ struct SettingsView: View {
                     BehaviorSettingsView()
                 case .appearance:
                     AppearanceSettingsView()
-                case .backend:
-                    BackendSettingsView()
+                case .llms:
+                    LLMSettingsView()
                 case .prompts:
                     PromptsSettingsView()
                 case .language:

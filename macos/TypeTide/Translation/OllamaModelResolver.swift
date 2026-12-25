@@ -14,12 +14,12 @@ enum OllamaModelResolver {
     }
 
     /// 列出已安装模型名。
-    static func installedModels() async -> [String] {
+    static func installedModels(baseURL: String) async -> [String] {
         struct Tags: Decodable {
             struct Model: Decodable { let name: String }
             let models: [Model]
         }
-        guard let url = URL(string: "\(AppSettings.ollamaHost):\(AppSettings.ollamaPort)/api/tags"),
+        guard let url = try? Endpoint.url(baseURL, path: "/api/tags"),
               let (data, _) = try? await URLSession.shared.data(from: url),
               let tags = try? JSONDecoder().decode(Tags.self, from: data) else { return [] }
         return tags.models.map(\.name)

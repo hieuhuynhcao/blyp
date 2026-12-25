@@ -2,7 +2,7 @@ import SwiftUI
 
 struct PromptsSettingsView: View {
     @ObservedObject private var store = PromptStore.shared
-    @AppStorage(AppSettings.Keys.backend) private var backendRaw = TranslationBackend.apple.rawValue
+    @ObservedObject private var llms = LLMProfileStore.shared
     @State private var editing: PromptTemplate?
     @State private var deleting: PromptTemplate?
     @State private var confirmsRestore = false
@@ -10,8 +10,8 @@ struct PromptsSettingsView: View {
     var body: some View {
         Form {
             Section {
-                if backendRaw == TranslationBackend.apple.rawValue {
-                    SettingsNote(text: "Apple Translation is selected. It isn't an LLM, so these prompts aren't used. Choose Ollama or an API in Backend to use them.",
+                if llms.defaultProfile.kind == .apple {
+                    SettingsNote(text: "Apple Translation is the default. It isn't an LLM, so these prompts aren't used. Choose another default in LLMs, or switch in the popup.",
                                  symbol: "exclamationmark.triangle.fill", tint: .orange)
                 }
                 promptPicker("Popup", selection: $store.popupPromptID)

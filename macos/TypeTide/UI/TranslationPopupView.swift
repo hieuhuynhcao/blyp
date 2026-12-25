@@ -29,6 +29,8 @@ final class TranslationPopupModel: ObservableObject {
     /// While pinned, clicking elsewhere keeps the popup open.
     @Published var isPinned = false
     @Published var prompt = PromptTemplate.general
+    /// The LLM translating here; switching it doesn't change the default.
+    @Published var profile = LLMProfile.apple
     /// False when the backend isn't an LLM, so the popup says prompts don't apply.
     @Published var usesPrompt = true
     /// The result is shown but probably isn't a full translation.
@@ -43,6 +45,7 @@ final class TranslationPopupModel: ObservableObject {
     /// Translate again with the backend, ignoring the cache.
     var onRetry: (() -> Void)?
     var onPromptChange: ((PromptTemplate) -> Void)?
+    var onProfileChange: ((LLMProfile) -> Void)?
     /// 弹窗关闭时取消仍在进行的请求
     var onDismiss: (() -> Void)?
 
@@ -98,6 +101,7 @@ struct TranslationPopupView: View {
         VStack(spacing: 0) {
             header.frame(height: Theme.Popup.headerHeight)
             sheet
+            profileRow.frame(height: Theme.Popup.profileHeight)
             footer.frame(height: Theme.Popup.footerHeight)
         }
         .opacity(appeared || reduceMotion ? 1 : 0)
@@ -210,11 +214,11 @@ struct TranslationPopupView: View {
             .accessibilityLabel("Prompt")
             .accessibilityValue(model.prompt.name)
         } else {
-            Text("Apple · no prompt")
+            Text("No prompt")
                 .font(.system(size: 12))
                 .lineLimit(1)
                 .padding(.horizontal, 6)
-                .help("Apple Translation isn't an LLM, so prompts don't apply. Choose Ollama or an API in Settings → Backend to use them.")
+                .help("Apple Translation isn't an LLM, so prompts don't apply. Choose another LLM below to use them.")
         }
     }
 
@@ -312,6 +316,54 @@ struct TranslationPopupView: View {
         }
         .padding(8)
         .background(Theme.warning.opacity(0.14))
+    }
+
+    // MARK: LLM
+
+    /// Always visible, so it's clear where the text goes.
+    private var profileRow: some View {
+        HStack(spacing: 0) {
+            if model.onProfileChange != nil {
+                Menu {
+                    ForEach(LLMProfileStore.shared.profiles) { profile in
+                        Button {
+                            guard profile != model.profile else { return }
+                            model.onProfileChange?(profile)
+                        } label: {
+                            if profile.id == model.profile.id {
+                                Label(profile.label, systemImage: "checkmark")
+                            } else {
+                                Text(profile.label)
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Manage LLMs…") { SettingsOpener.open() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: model.profile.isOnDevice ? "laptopcomputer" : "cloud")
+                            .font(.system(size: 10))
+                        Text(model.profile.name).lineLimit(1).truncationMode(.middle)
+                        Text("· \(model.profile.place)").fixedSize()
+                        Image(systemName: "chevron.down").font(.system(size: 7, weight: .semibold))
+                    }
+                    .font(.system(size: 11))
+                    .padding(.horizontal, 8)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(.rect)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .help(model.profile.isOnDevice ? "Translated on this Mac. Click to use another LLM."
+                                               : "The text is sent to \(URL(string: model.profile.baseURL)?.host() ?? "a cloud service"). Click to use another LLM.")
+                .accessibilityLabel("LLM")
+                .accessibilityValue(model.profile.label)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Popup.inset + 2)
+        .padding(.top, 2)
     }
 
     // MARK: Footer

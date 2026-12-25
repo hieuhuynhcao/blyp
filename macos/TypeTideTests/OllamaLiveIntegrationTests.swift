@@ -45,7 +45,7 @@ final class OllamaLiveIntegrationTests: XCTestCase {
     func testLiveOllamaStreamsARealEnglishTranslation() async throws {
         let model = try await discoverGenerationModel()
 
-        let provider = OllamaProvider(host: "http://127.0.0.1", port: 11434, model: model)
+        let provider = OllamaProvider(baseURL: "http://127.0.0.1:11434", model: model)
         let request = TranslationRequest(
             text: "你好世界，今天天气很好。",
             source: .chinese,

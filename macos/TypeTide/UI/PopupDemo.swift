@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `--demo short|long|loading|error|warning|apple|rich|rich-stream|icon|prompts --backdrop white|black|colors [--dark]`
+/// Development only: `--demo short|long|loading|error|warning|apple|rich|rich-stream|icon|prompts|llms --backdrop white|black|colors [--dark]`
 /// shows the real popup over its own backdrop window, for screenshots.
 @MainActor
 enum PopupDemo {
@@ -16,11 +16,11 @@ enum PopupDemo {
         guard let state = value("--demo") else { return }
         NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
 
-        if state == "prompts" {
+        if state == "prompts" || state == "llms" {
             let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 620, height: 760),
                                   styleMask: .titled, backing: .buffered, defer: false)
             window.level = .floating
-            window.contentView = NSHostingView(rootView: PromptsSettingsView())
+            window.contentView = state == "llms" ? NSHostingView(rootView: LLMSettingsView()) : NSHostingView(rootView: PromptsSettingsView())
             window.orderFrontRegardless()
             backdrop = window
             let top = (NSScreen.screens.first?.frame.maxY ?? 0) - window.frame.maxY
@@ -66,6 +66,8 @@ enum PopupDemo {
             expandingFrom: icon)
         model.onRetry = {}
         model.onPromptChange = { model.prompt = $0 }
+        model.onProfileChange = { model.profile = $0 }
+        if state != "apple" { model.profile = .init(id: "demo", name: "Gemini", kind: .openai, baseURL: "https://example.com", model: "m") }
         let sentence = "Mô hình tổng hợp gồm các bảng sau. Bộ lọc phải tải từ bộ nhớ đệm. "
         switch state {
         case "short": model.appendTranslation("Bạn nên dùng chế độ lưu trữ nào cho Date và Product?"); model.finishTranslation()

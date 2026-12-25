@@ -21,7 +21,9 @@ struct BackendHealthResult: Equatable {
 
 @MainActor
 enum BackendHealthChecker {
-    static func check() async -> BackendHealthResult {
+    /// Tests the default LLM, or the given one.
+    static func check(_ provider: TranslationProvider? = nil) async -> BackendHealthResult {
+        let provider = provider ?? TranslationService.shared.provider()
         let start = ContinuousClock.now
         var firstToken: ContinuousClock.Instant?
         do {
@@ -32,7 +34,8 @@ enum BackendHealthChecker {
                 to: LanguageConfig.sourceLanguage == .english
                     ? LanguageConfig.targetLanguage : LanguageConfig.sourceLanguage,
                 style: .faithful,
-                useCache: false   // a saved result would hide a wrong key or a stopped server
+                useCache: false,
+                using: provider   // no cache: a saved result would hide a wrong key or a stopped server
             ) {
                 if case .delta(let delta) = event, !delta.isEmpty, firstToken == nil { firstToken = .now }
             }
@@ -44,44 +47,25 @@ enum BackendHealthChecker {
                 firstTokenMilliseconds: first,
                 totalMilliseconds: total
             )
-            record(result)
+            record(result, provider)
             return result
         } catch {
             let result = BackendHealthResult(
                 status: .failure,
-                message: userFacingMessage(for: error),
+                message: (error as? TranslationError)?.errorDescription ?? error.localizedDescription,
                 firstTokenMilliseconds: firstToken.map { start.duration(to: $0).milliseconds },
                 totalMilliseconds: start.duration(to: .now).milliseconds
             )
-            record(result)
+            record(result, provider)
             return result
         }
     }
 
-    private static func userFacingMessage(for error: Error) -> String {
-        if let error = error as? TranslationError {
-            return error.errorDescription ?? "The backend test failed."
-        }
-        if let urlError = error as? URLError {
-            switch urlError.code {
-            case .timedOut:
-                return "The backend timed out. Check the server and network connection."
-            case .cannotConnectToHost, .cannotFindHost, .networkConnectionLost, .notConnectedToInternet:
-                return AppSettings.backend == .ollama
-                    ? "Can't reach Ollama. Start Ollama and verify 127.0.0.1:11434."
-                    : "Can't reach the cloud endpoint. Check the Base URL and network connection."
-            default:
-                return urlError.localizedDescription
-            }
-        }
-        return error.localizedDescription
-    }
-
-    private static func record(_ result: BackendHealthResult) {
+    private static func record(_ result: BackendHealthResult, _ provider: TranslationProvider) {
         let event = DiagnosticEvent(
             name: .backendHealthCheck,
             outcome: result.isSuccess ? "success" : "failure",
-            backend: AppSettings.backend.rawValue,
+            backend: provider.id,
             errorCategory: result.isSuccess ? nil : "backend",
             firstTokenMilliseconds: result.firstTokenMilliseconds,
             totalMilliseconds: result.totalMilliseconds

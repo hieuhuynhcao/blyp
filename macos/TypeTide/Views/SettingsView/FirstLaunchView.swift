@@ -4,7 +4,7 @@ struct FirstLaunchView: View {
     let openSection: (PreferencesSection) -> Void
     let finish: () -> Void
 
-    @AppStorage(AppSettings.Keys.backend) private var backendRaw = TranslationBackend.apple.rawValue
+    @ObservedObject private var llms = LLMProfileStore.shared
     @State private var hasPermission = AccessibilityPermission.isGranted
     @State private var backendResult: BackendHealthResult?
     @State private var isTestingBackend = false
@@ -65,7 +65,7 @@ struct FirstLaunchView: View {
                 )
                 .disabled(isTestingBackend)
 
-                if backendRaw == TranslationBackend.apple.rawValue {
+                if llms.defaultProfile.kind == .apple {
                     AppleTranslationSettingsView()
                 }
 
@@ -96,7 +96,7 @@ struct FirstLaunchView: View {
             VStack(spacing: 0) {
                 Divider()
                 HStack(spacing: 12) {
-                    Button("Configure Backend") { openSection(.backend) }
+                    Button("Configure LLMs") { openSection(.llms) }
                     Button("Edit Shortcuts") { openSection(.shortcuts) }
                     Spacer(minLength: 12)
                     Button("Finish Setup", action: finish)
@@ -121,7 +121,7 @@ struct FirstLaunchView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             recheck()
         }
-        .onChange(of: backendRaw) { _, _ in backendResult = nil }
+        .onChange(of: llms.defaultID) { _, _ in backendResult = nil }
     }
 
     private func setupRow(

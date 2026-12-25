@@ -24,12 +24,12 @@ pair, per-shortcut direction (auto-detect or fixed), 4 rewrite styles.
 
 ## macOS (`macos/`)
 
-- `Core/` — `SelectionCapture` (AX `kAXSelectedText` + synthetic-⌘C fallback, restores clipboard), `TextReplacer` (synthetic paste, undo-safe), `TriggerController` (orchestrates read/write), `SelectionMonitor` (global mouse-up → AX selection), `PopupPositioner`, `Keyboard`, `Pasteboard`, `AccessibilityPermission`, `LaunchAtLogin`.
+- `Core/` — `SelectionCapture` (AX `kAXSelectedText` + synthetic-⌘C fallback, restores clipboard), `TextReplacer` (synthetic paste, undo-safe), `TriggerController` (orchestrates read/write), `SelectionMonitor` (global mouse-up → AX selection; `SelectionSignal` decides when to show the icon), `PopupPositioner`, `Keyboard`, `Pasteboard`, `AccessibilityPermission`, `LaunchAtLogin`.
 - `Translation/` — `TranslationProvider` protocol; `AppleTranslationProvider` (Apple Translation framework, faithful only, no prompt), `OllamaProvider`, `OpenAIProvider` (SSE); `TranslationService` (routing + cache + style); `TranslationCache`; `OllamaModelResolver` (installed models + recommendation).
 - `UI/` — `TranslationPopupView` + `PopupController`, `SelectionIconWindow`.
-- `Config/` — `AppSettings` (single source of truth, UserDefaults-backed), `LanguageConfig`.
+- `Config/` — `AppSettings` (single source of truth, UserDefaults-backed), `LLMProfileStore` (LLM profiles; keys in the Keychain by profile id), `PromptStore`, `LanguageConfig`.
 - `Services/` — `GlobalShortcutCenter` (Carbon, multi-hotkey), `SystemServiceProvider`.
-- `Views/` — `MenuBarView`, `SettingsView/*` (General, Behavior, Backend, Language, Models, Shortcuts, Skip Apps, About).
+- `Views/` — `MenuBarView`, `SettingsView/*` (General, Behavior, LLMs, Language, Models, Shortcuts, Skip Apps, About).
 
 ### Conventions & gotchas
 

@@ -8,12 +8,14 @@
 import SwiftUI
 
 struct BehaviorSettingsView: View {
-    @AppStorage(AppSettings.Keys.backend) private var backendRaw = TranslationBackend.apple.rawValue
+    @ObservedObject private var llms = LLMProfileStore.shared
     @AppStorage(AppSettings.Keys.selectionTrigger) private var selectionRaw = SelectionTrigger.none.rawValue
     @AppStorage(AppSettings.Keys.rewritePreview) private var rewritePreview = false
     @AppStorage(AppSettings.Keys.rewriteStyle) private var rewriteStyleRaw = RewriteStyle.faithful.rawValue
 
     @AppStorage(AppSettings.Keys.keepsFormatting) private var keepsFormatting = true
+
+    @AppStorage(AppSettings.Keys.iconWithoutText) private var iconWithoutText = false
 
     var body: some View {
         Form {
@@ -25,6 +27,10 @@ struct BehaviorSettingsView: View {
                 }
                 .onChange(of: selectionRaw) { _, _ in
                     TriggerController.shared.applyEnabledState()
+                }
+                if selectionRaw == SelectionTrigger.icon.rawValue {
+                    Toggle("Also in apps that don’t report the selection", isOn: $iconWithoutText)
+                    SettingsNote(text: "For apps like VS Code, Slack or Claude: shows the icon after you drag, double-click or triple-click. Blyp can’t tell whether text was really selected, so the icon sometimes appears for nothing. It copies the selection only when you click the icon.")
                 }
                 SettingsNote(text: "“Show floating icon” pops a small button next to your selection; “Auto-translate” shows the translation immediately. The shortcut always works regardless.")
 
@@ -55,8 +61,8 @@ struct BehaviorSettingsView: View {
                         Text(s.displayName).tag(s.rawValue)
                     }
                 }
-                if backendRaw == TranslationBackend.apple.rawValue {
-                    SettingsNote(text: "Apple Translation supports the Faithful style only. Select Faithful here, or choose Ollama/API in Backend for other styles.", tint: .orange)
+                if llms.defaultProfile.kind == .apple {
+                    SettingsNote(text: "Apple Translation supports the Faithful style only. Select Faithful here, or choose another default in LLMs for other styles.", tint: .orange)
                 }
             } header: {
                 SettingsSectionHeader(symbol: "pencil.and.outline", color: .purple,

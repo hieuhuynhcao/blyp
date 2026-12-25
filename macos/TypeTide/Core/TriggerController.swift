@@ -93,21 +93,32 @@ final class TriggerController {
             case .icon:
                 // 图标贴合选区：优先用选区屏幕矩形，拿不到再退回鼠标点
                 let anchor = PopupPositioner.anchorRect(element: element, range: range)
-                SelectionIconWindow.shared.show(near: anchor, fallback: location) { iconFrame in
-                    guard AppSettings.keepsFormatting else {
-                        self.presentRead(text: text, element: element, range: range, expandingFrom: iconFrame)
+                SelectionIconWindow.shared.show(near: text == nil ? .zero : anchor, fallback: location) { iconFrame in
+                    guard text == nil || AppSettings.keepsFormatting else {
+                        self.presentRead(text: text ?? "", element: element, range: range, expandingFrom: iconFrame)
                         return
                     }
+                    // Only this click may press ⌘C.
                     Task { @MainActor in
                         let copied = await SelectionCapture.readSelection()
-                        self.presentRead(text: copied?.text ?? text, document: copied?.document,
+                        guard let text = copied?.text ?? text else {
+                            self.presentCaptureFailure("No text was selected, or this app doesn’t allow copying it.")
+                            return
+                        }
+                        guard text.count <= self.maximumInputCharacters else {
+                            self.presentCaptureFailure("The selection is too long (\(text.count) characters; maximum \(self.maximumInputCharacters)).")
+                            return
+                        }
+                        self.presentRead(text: text, document: copied?.document,
                                          element: element, range: range, expandingFrom: iconFrame)
                     }
                 }
             case .auto:
+                guard let text else { return }
                 self.presentRead(text: text, element: element, range: range)
             }
         }
+        SelectionMonitor.shared.allowsUnreported = { mode == .icon && AppSettings.iconWithoutText }
         SelectionMonitor.shared.start()
     }
 
@@ -172,6 +183,7 @@ final class TriggerController {
             self.runTranslationStream(text: text, document: document, from: dir.from, style: .faithful, into: model)
         }
         model.prompt = PromptStore.shared.popupPrompt
+        model.profile = LLMProfileStore.shared.defaultProfile
         runTranslationStream(text: text, document: document, from: dir.from, style: .faithful, into: model)
     }
 
@@ -212,7 +224,8 @@ final class TriggerController {
                                       into model: TranslationPopupModel, useCache: Bool = true) {
         streamTask?.cancel()
         prepareRetry(text: text, document: document, from: from, style: style, for: model)
-        model.usesPrompt = TranslationService.shared.usesPrompt
+        let provider = TranslationService.shared.provider(for: model.profile)
+        model.usesPrompt = provider.usesPrompt
         model.isMarkdown = document != nil
         model.resetTranslation()
         let to = model.targetLanguage, prompt = model.prompt
@@ -220,7 +233,7 @@ final class TriggerController {
             let output = StreamCoalescer { model.appendTranslation($0) }
             do {
                 for try await event in TranslationService.shared.stream(text: text, document: document, from: from, to: to, style: style,
-                                                                        prompt: prompt, useCache: useCache) {
+                                                                        prompt: prompt, useCache: useCache, using: provider) {
                     if Task.isCancelled { break }
                     switch event {
                     case .delta(let delta):
@@ -253,6 +266,11 @@ final class TriggerController {
         model.onRetry = { [weak self, weak model] in
             guard let self, let model else { return }
             self.runTranslationStream(text: text, document: document, from: from, style: style, into: model, useCache: false)
+        }
+        model.onProfileChange = { [weak self, weak model] profile in
+            guard let self, let model else { return }
+            model.profile = profile
+            self.runTranslationStream(text: text, document: document, from: from, style: style, into: model)
         }
         model.onPromptChange = { [weak self, weak model] prompt in
             guard let self, let model else { return }
@@ -294,6 +312,7 @@ final class TriggerController {
                 let model = PopupController.shared.show(original: cap.text, target: dir.to, anchor: anchor, onReplace: nil)
                 let sourceApp = NSWorkspace.shared.frontmostApplication
                 model.prompt = PromptStore.shared.rewritePrompt
+                model.profile = LLMProfileStore.shared.defaultProfile
                 model.onDismiss = { [weak self] in self?.streamTask?.cancel() }
                 model.onReplace = { [weak self, weak model] in
                     guard let self, self.isCurrentRewrite(requestID),
@@ -326,7 +345,7 @@ final class TriggerController {
                     guard isCurrentRewrite(requestID) else { return }
                     let model = showPreview()
                     prepareRetry(text: cap.text, document: cap.document, from: dir.from, style: style, for: model)
-                    model.usesPrompt = TranslationService.shared.usesPrompt
+                    model.usesPrompt = TranslationService.shared.provider().usesPrompt
                     model.failTranslation((error as? TranslationError)?.errorDescription ?? error.localizedDescription)
                 }
             }

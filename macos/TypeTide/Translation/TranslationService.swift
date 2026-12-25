@@ -17,27 +17,24 @@ final class TranslationService {
     var providerOverride: TranslationProvider?
 #endif
 
-    private func currentProvider() -> TranslationProvider {
+    /// The engine for a profile. There is no fallback to another one: an error is shown instead,
+    /// so text meant for this Mac never goes to a cloud.
+    func provider(for profile: LLMProfile? = nil) -> TranslationProvider {
 #if DEBUG
         if let providerOverride { return providerOverride }
 #endif
-        switch AppSettings.backend {
-        case .apple: return AppleTranslationProvider()
-        case .ollama: return OllamaProvider()
-        case .openai: return OpenAIProvider()
-        }
+        let store = LLMProfileStore.shared
+        return store.provider(for: profile ?? store.defaultProfile)
     }
-
-    /// Whether the selected backend is an LLM that follows prompts.
-    var usesPrompt: Bool { currentProvider().usesPrompt }
 
     /// 流式翻译。命中缓存时一次性 yield 全文；否则边流边累积，结束后写缓存。
     /// A reply that looks like an answer or is badly cut short is retried once, then flagged and not cached.
     /// With a `document` the events carry Markdown (see `FormattedText`), otherwise plain text.
     /// If a reply loses the source's structure, the text is translated piece by piece and code keeps the structure.
     func stream(text: String, document: RichDocument? = nil, from: Language?, to: Language, style: RewriteStyle = .faithful,
-                prompt: PromptTemplate = .general, useCache: Bool = true) -> AsyncThrowingStream<TranslationEvent, Error> {
-        let provider = currentProvider()
+                prompt: PromptTemplate = .general, useCache: Bool = true,
+                using chosenProvider: TranslationProvider? = nil) -> AsyncThrowingStream<TranslationEvent, Error> {
+        let provider = chosenProvider ?? provider()
         // Mixed text can be detected as the target language; "from Vietnamese into Vietnamese" would confuse a model.
         let from = from == to ? nil : from
         let prepared = document.map(PreparedText.init(document:))

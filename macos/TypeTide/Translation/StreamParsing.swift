@@ -30,15 +30,27 @@ struct StreamingLineAssembler {
 }
 
 enum OpenAISSEDecoder {
-    static func content(from line: String) -> String? {
+    struct Chunk {
+        var content: String?
+        var finishReason: String?
+        /// Some servers report a failure inside a stream that began with HTTP 200.
+        var error: String?
+        var isDone = false
+    }
+
+    static func content(from line: String) -> String? { chunk(from: line)?.content }
+
+    static func chunk(from line: String) -> Chunk? {
         guard line.hasPrefix("data:") else { return nil }
         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-        guard payload != "[DONE]", let data = payload.data(using: .utf8),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let choices = json["choices"] as? [[String: Any]],
-              let delta = choices.first?["delta"] as? [String: Any],
-              let content = delta["content"] as? String,
-              !content.isEmpty else { return nil }
-        return content
+        if payload == "[DONE]" { return Chunk(isDone: true) }
+        guard let data = payload.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        if let error = json["error"], !(error is NSNull) {
+            return Chunk(error: providerError(from: payload) ?? "The server reported an error.")
+        }
+        let choice = (json["choices"] as? [[String: Any]])?.first
+        let content = (choice?["delta"] as? [String: Any])?["content"] as? String
+        return Chunk(content: content?.isEmpty == false ? content : nil, finishReason: choice?["finish_reason"] as? String)
     }
 }

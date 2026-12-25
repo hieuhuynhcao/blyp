@@ -48,7 +48,7 @@ struct StoredShortcutPreference: Codable {
 }
 
 /// 翻译后端
-enum TranslationBackend: String, CaseIterable, Identifiable {
+enum TranslationBackend: String, CaseIterable, Identifiable, Codable {
     case apple
     case ollama
     case openai
@@ -56,7 +56,7 @@ enum TranslationBackend: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .apple: return "Apple (Offline)"
+        case .apple: return "Apple Translation"
         case .ollama: return "Ollama"
         case .openai: return "OpenAI-compatible"
         }
@@ -153,15 +153,6 @@ enum AppSettings {
 
     enum Keys {
         static let enabled = "isTypeTideEnabled"
-        static let backend = "translationBackend"
-
-        // OpenAI 兼容
-        static let openAIBaseURL = "openAIBaseURL"
-        static let openAIKey = "openAIKey"
-        static let openAIModel = "openAIModel"
-
-        // Ollama
-        static let ollamaModel = "selectedModel"
 
         // 语言：sourceLanguage = 用户母语，targetLanguage = 外语（见 LanguageConfig）
         // 触发快捷键
@@ -179,6 +170,7 @@ enum AppSettings {
         static let rewritePreview = "rewritePreview"
         static let rewriteStyle = "rewriteStyle"
         nonisolated static let keepsFormatting = "keepsFormatting"
+        static let iconWithoutText = "iconWithoutText"
         static let popupStyle = "popupStyle"
         static let popupSheetOpacity = "popupSheetOpacity"
         static let popupFontSize = "popupFontSize"
@@ -193,46 +185,6 @@ enum AppSettings {
         get { d.object(forKey: Keys.enabled) as? Bool ?? true }
         set { d.set(newValue, forKey: Keys.enabled) }
     }
-
-    static var backend: TranslationBackend {
-        get { TranslationBackend(rawValue: d.string(forKey: Keys.backend) ?? "") ?? .apple }
-        set { d.set(newValue.rawValue, forKey: Keys.backend) }
-    }
-
-    // MARK: OpenAI 兼容
-    static var openAIBaseURL: String {
-        get { d.string(forKey: Keys.openAIBaseURL) ?? "https://api.openai.com/v1" }
-        set { d.set(newValue, forKey: Keys.openAIBaseURL) }
-    }
-    static var openAIKey: String {
-        get {
-            let stored = Credentials.cloudAPIKey()
-            if !stored.isEmpty { return stored }
-            // One-time migration from legacy plaintext UserDefaults storage.
-            let legacy = d.string(forKey: Keys.openAIKey) ?? ""
-            if !legacy.isEmpty, Credentials.saveCloudAPIKey(legacy) {
-                d.removeObject(forKey: Keys.openAIKey)
-            }
-            return legacy
-        }
-        set {
-            if Credentials.saveCloudAPIKey(newValue) {
-                d.removeObject(forKey: Keys.openAIKey)
-            }
-        }
-    }
-    static var openAIModel: String {
-        get { d.string(forKey: Keys.openAIModel) ?? "gpt-4o-mini" }
-        set { d.set(newValue, forKey: Keys.openAIModel) }
-    }
-
-    // MARK: Ollama
-    static var ollamaModel: String {
-        get { d.string(forKey: Keys.ollamaModel) ?? "qwen2.5:3b" }
-        set { d.set(newValue, forKey: Keys.ollamaModel) }
-    }
-    static var ollamaHost: String { OllamaConfig.host }
-    static var ollamaPort: Int { OllamaConfig.port }
 
     // MARK: 快捷键
     static var readShortcut: KeyboardShortcutPreference? {
@@ -267,6 +219,8 @@ enum AppSettings {
         get { SelectionTrigger(rawValue: d.string(forKey: Keys.selectionTrigger) ?? "") ?? .none }
         set { d.set(newValue.rawValue, forKey: Keys.selectionTrigger) }
     }
+    /// Also show the icon after a selecting gesture in apps that don't report their selection.
+    static var iconWithoutText: Bool { d.bool(forKey: Keys.iconWithoutText) }
     static var rewritePreview: Bool {
         get { d.bool(forKey: Keys.rewritePreview) }   // 默认 false = 直接替换
         set { d.set(newValue, forKey: Keys.rewritePreview) }

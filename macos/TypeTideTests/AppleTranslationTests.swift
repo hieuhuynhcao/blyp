@@ -2,22 +2,6 @@ import XCTest
 @testable import TypeTide
 
 final class AppleTranslationTests: XCTestCase {
-    @MainActor
-    func testDefaultIsAppleAndExplicitChoicePersists() {
-        let key = AppSettings.Keys.backend
-        let old = UserDefaults.standard.object(forKey: key)
-        defer {
-            if let old { UserDefaults.standard.set(old, forKey: key) }
-            else { UserDefaults.standard.removeObject(forKey: key) }
-        }
-        UserDefaults.standard.removeObject(forKey: key)
-        XCTAssertEqual(AppSettings.backend, .apple)
-        AppSettings.backend = .ollama
-        XCTAssertEqual(AppSettings.backend, .ollama)
-        AppSettings.backend = .openai
-        XCTAssertEqual(AppSettings.backend, .openai)
-    }
-
     func testMissingPackAndUnsupportedPairAreExplained() throws {
         XCTAssertNil(AppleTranslation.problem(.installed, from: .english, to: .vietnamese))
         let missing = try XCTUnwrap(AppleTranslation.problem(.supported, from: .english, to: .vietnamese))
