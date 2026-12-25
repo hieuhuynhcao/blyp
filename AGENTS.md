@@ -29,7 +29,7 @@ pair, per-shortcut direction (auto-detect or fixed), 4 rewrite styles.
 - `UI/` — `TranslationPopupView` + `PopupController`, `SelectionIconWindow`.
 - `Config/` — `AppSettings` (single source of truth, UserDefaults-backed), `LLMProfileStore` (LLM profiles; keys in the Keychain by profile id), `PromptStore`, `AppLanguage` (`tr("English text")`; Vietnamese text in `Vietnamese.swift`, required by `InterfaceTextTests`), `LanguageConfig`.
 - `Services/` — `GlobalShortcutCenter` (Carbon, multi-hotkey), `SystemServiceProvider`.
-- `Views/` — `SettingsView/*` (General, Behavior, Appearance, LLMs, Usage, Prompts, Language, Shortcuts, Skip Apps, Diagnostics, About, and the first-run guide).
+- `Views/` — `SettingsView/*` (General, Behavior, Appearance, LLMs, Usage, Prompts, Language, Shortcuts, Skip Apps, Diagnostics, About, and the first-run guide). `SettingsRoute` holds where the window is; `LaunchScreen.atLaunch` decides what opens at launch (guide, permission screen or nothing).
 
 ### Conventions & gotchas
 

@@ -55,11 +55,17 @@ enum SettingsOpener {
                     if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
                     closeObserver = nil
                     windowController = nil
+                    SettingsRoute.shared.reset()
                 }
             }
         }
         windowController?.showWindow(nil)
         windowController?.window?.makeKeyAndOrderFront(nil)
+    }
+
+    static func openPermission() {
+        SettingsRoute.shared.goToPermission()
+        open()
     }
 
     static func languageChanged() {
@@ -152,14 +158,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         PopupDemo.runIfRequested()
 #endif
 
-        // 首次启动：打开设置窗口，让用户立刻看到界面并完成配置
-        if !UserDefaults.standard.bool(forKey: AppSettings.Keys.hasCompletedFirstLaunch) {
+#if !BENCHMARK
+        // Once per launch. Not in the test host, where it would only steal the focus.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             Task { @MainActor in
-                // 等 Settings 场景完成注册
-                try? await Task.sleep(nanoseconds: 500_000_000)
-                SettingsOpener.open()
+                try? await Task.sleep(for: .milliseconds(500))
+                switch LaunchScreen.atLaunch(hasSeenGuide: UserDefaults.standard.bool(forKey: AppSettings.Keys.hasCompletedFirstLaunch),
+                                             hasPermission: AccessibilityPermission.isGranted) {
+                case .none: break
+                case .guide: SettingsOpener.open()
+                case .permission: SettingsOpener.openPermission()
+                }
             }
         }
+#endif
 
 #if BENCHMARK
         Benchmark.run()
@@ -218,6 +230,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             statusMenu.addItem(.separator())
         }
 
+        if !AccessibilityPermission.isGranted {
+            let permission = NSMenuItem(title: tr("Accessibility Permission Needed…"), action: #selector(openPermission), keyEquivalent: "")
+            permission.target = self
+            permission.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+            statusMenu.addItem(permission)
+            statusMenu.addItem(.separator())
+        }
+
         let enabled = NSMenuItem(title: AppSettings.isEnabled ? tr("Blyp is On") : tr("Blyp is Off"),
                                  action: #selector(toggleEnabled), keyEquivalent: "")
         enabled.target = self
@@ -256,6 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func openSettings() { SettingsOpener.open() }
     @objc private func openDownloadPage() { UpdateChecker.shared.openDownloadPage() }
+    @objc private func openPermission() { SettingsOpener.openPermission() }
     @objc private func quitApp() { NSApp.terminate(nil) }
 
     func menuWillOpen(_ menu: NSMenu) { rebuildStatusMenu() }

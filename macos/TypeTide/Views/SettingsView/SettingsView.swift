@@ -10,10 +10,7 @@ import SwiftUI
 // MARK: - Main Settings Window
 
 struct SettingsView: View {
-    @State private var selection: PreferencesSection = .general
-    /// The guide, opened again from General.
-    @State private var showsGuide = false
-    @State private var guidePage = 0
+    @ObservedObject private var route = SettingsRoute.shared
     @AppStorage(AppLanguage.key) private var language = AppLanguage.vietnamese.rawValue
     @AppStorage(AppSettings.Keys.hasCompletedFirstLaunch) private var hasCompletedFirstLaunch = false
 
@@ -32,7 +29,7 @@ struct SettingsView: View {
     private var content: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 0) {
-                List(PreferencesSection.allCases, selection: $selection) { section in
+                List(PreferencesSection.allCases, selection: $route.selection) { section in
                     Label {
                         Text(section.title)
                     } icon: {
@@ -44,17 +41,20 @@ struct SettingsView: View {
             }
             .frame(minWidth: 180, idealWidth: 190, maxWidth: 220)
 
-            if (showsGuide || !hasCompletedFirstLaunch) && selection == .general {
-                FirstLaunchView(page: $guidePage) { section in
-                    selection = section
+            if (route.showsGuide || !hasCompletedFirstLaunch) && route.selection == .general {
+                FirstLaunchView(page: $route.guidePage) { section in
+                    route.selection = section
                 } finish: {
                     hasCompletedFirstLaunch = true
-                    showsGuide = false
+                    route.showsGuide = false
+                    route.showsPermission = false
                 }
+            } else if route.showsPermission && route.selection == .general {
+                PermissionView { route.showsPermission = false }
             } else {
-                switch selection {
+                switch route.selection {
                 case .general:
-                    GeneralSettingsView { guidePage = 0; showsGuide = true }
+                    GeneralSettingsView { route.guidePage = 0; route.showsGuide = true }
                 case .behavior:
                     BehaviorSettingsView()
                 case .appearance:

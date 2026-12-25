@@ -2,6 +2,21 @@
 nonisolated enum Vietnamese {
     static let strings: [String: String] = [
         "Unknown": "Không rõ",
+        "Accessibility Permission Needed…": "Cần cấp quyền Accessibility…",
+        "Blyp needs the Accessibility permission": "Blyp cần quyền Trợ năng (Accessibility)",
+        "Without it, Blyp can’t read or replace text. The permission can be lost after an update.":
+            "Thiếu quyền này, Blyp không đọc và thay chữ được. Quyền có thể bị mất sau khi cập nhật.",
+        "Open System Settings → Privacy & Security → Accessibility (called Device Control and Data Access on some macOS versions).":
+            "Mở System Settings → Privacy & Security → Accessibility (một số bản macOS gọi là Device Control and Data Access).",
+        "If Blyp is in the list, select it and click − to remove it. Turning its switch off and on isn’t enough.":
+            "Nếu Blyp có trong danh sách, chọn nó rồi bấm nút − để xoá. Chỉ tắt rồi bật lại công tắc thì chưa đủ.",
+        "Come back and click Grant Permission to add Blyp again, or click + and choose it. Then turn its switch on.":
+            "Quay lại đây bấm Cấp quyền để thêm lại Blyp, hoặc bấm nút + rồi chọn Blyp. Sau đó bật công tắc của nó.",
+        "This screen updates by itself once the permission is on.": "Khi quyền đã bật, màn hình này tự cập nhật.",
+        "Permission granted": "Đã có quyền",
+        "Your shortcuts work again.": "Các phím tắt đã dùng lại được.",
+        "Later": "Để sau",
+        "Done": "Xong",
         "This app doesn’t say which text field is active, so nothing was replaced. Check the cursor, then click Replace or Copy.":
             "App này không cho biết ô nhập nào đang được chọn nên Blyp chưa thay chữ. Kiểm tra con trỏ rồi bấm Thay chữ hoặc Sao chép.",
         "The app or text field changed, so nothing was replaced. Replace goes back to the original field; Copy leaves it alone.":
