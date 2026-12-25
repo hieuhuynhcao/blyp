@@ -39,22 +39,30 @@ BUILD=$(sed -n 's/.*CURRENT_PROJECT_VERSION = \([0-9]*\);.*/\1/p' $PBX | head -1
 sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = $VERSION;/; s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $((BUILD + 1));/" $PBX
 trap 'git checkout -q -- $PBX; echo "stopped; the version was put back" >&2' ERR
 
-rm -rf $OUT && mkdir -p $OUT/dmg
+rm -rf $OUT && mkdir -p $OUT
 echo "testing…"
 xcodebuild -project $PROJECT -scheme TypeTide -configuration Debug -destination 'platform=macOS' \
     -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= test > $OUT/test.log 2>&1
 echo "building…"
 xcodebuild -project $PROJECT -scheme TypeTide -configuration Release -destination 'platform=macOS,arch=arm64' \
-    -derivedDataPath build/Release CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build > $OUT/build.log 2>&1
+    -derivedDataPath build/AdHoc CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build > $OUT/build.log 2>&1
 
-APP=$OUT/dmg/Blyp.app
-ditto --norsrc --noextattr --noacl build/Release/Build/Products/Release/Blyp.app $APP
+# Packed outside Documents: Finder attributes added there would break the signature.
+STAGE=$(mktemp -d)
+APP=$STAGE/dmg/Blyp.app
+ditto --norsrc --noextattr --noacl build/AdHoc/Build/Products/Release/Blyp.app $APP
 codesign --verify --strict $APP
 codesign -dvv $APP 2>&1 | grep '^Signature=adhoc' >/dev/null
 [ "$(plutil -extract CFBundleShortVersionString raw $APP/Contents/Info.plist)" = "$VERSION" ]
 macos/scripts/check-runtime-compatibility.sh $APP
-ln -s /Applications $OUT/dmg/Applications
-hdiutil create -quiet -volname "Blyp $VERSION" -srcfolder $OUT/dmg -fs HFS+ -format UDZO $OUT/Blyp-$VERSION.dmg
+ln -s /Applications $STAGE/dmg/Applications
+hdiutil create -quiet -volname "Blyp $VERSION" -srcfolder $STAGE/dmg -fs HFS+ -format UDZO $STAGE/Blyp.dmg
+hdiutil attach -quiet -readonly -nobrowse -mountpoint $STAGE/volume $STAGE/Blyp.dmg
+SIGNED=no; codesign --verify --strict $STAGE/volume/Blyp.app && SIGNED=yes
+hdiutil detach -quiet $STAGE/volume
+[ $SIGNED = yes ]
+cp $STAGE/Blyp.dmg $OUT/Blyp-$VERSION.dmg
+rm -rf $STAGE
 
 [ -z "$(git status --porcelain)" ] || git commit -qam "Version $VERSION"
 trap - ERR
