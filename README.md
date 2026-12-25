@@ -60,6 +60,8 @@ Cần **macOS 26** trở lên và máy Mac **Apple Silicon** (M1 trở lên).
 4. Kéo xuống mục **Security** (Bảo mật), tìm dòng nói Blyp đã bị chặn và bấm **Open Anyway** (Vẫn mở).
 5. Bấm **Open Anyway** lần nữa, rồi nhập mật khẩu máy hoặc dùng Touch ID.
 
+<p align="center"><img src="docs/images/open-anyway.png" width="640" alt="Bốn bước mở Blyp khi macOS chặn: bấm Done, bấm Open Anyway trong Privacy &amp; Security, bấm Open Anyway lần nữa, nhập mật khẩu máy" /></p>
+
 Không thấy nút **Open Anyway**? Mở lại Blyp để macOS chặn thêm một lần, rồi quay lại mục này ngay.
 
 Chỉ làm bước này với bản tải từ trang Releases của dự án.
