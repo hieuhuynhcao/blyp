@@ -17,7 +17,7 @@ struct LanguageSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Native language", selection: $selectedLanguage) {
+                Picker(tr("Native language"), selection: $selectedLanguage) {
                     ForEach(Language.allCases) { language in
                         Text(language.displayName)
                             .tag(language)
@@ -28,7 +28,7 @@ struct LanguageSettingsView: View {
                     LanguageConfig.sourceLanguage = newLanguage
                 }
 
-                Picker("Foreign language", selection: $selectedTargetLanguage) {
+                Picker(tr("Foreign language"), selection: $selectedTargetLanguage) {
                     ForEach(Language.allCases) { language in
                         Text(language.displayName)
                             .tag(language)
@@ -43,10 +43,10 @@ struct LanguageSettingsView: View {
                     HStack(alignment: .top, spacing: 10) {
                         IconBadge(symbol: "exclamationmark.triangle.fill", color: .red, size: 20)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Same language selected")
+                            Text(tr("Same language selected"))
                                 .font(.callout.weight(.semibold))
                                 .foregroundColor(.red)
-                            Text("Native and foreign are both \(selectedLanguage.shortName). Translation won't do anything useful.")
+                            Text(tr("Native and foreign are both %@. Translation won't do anything useful.", selectedLanguage.shortName))
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -57,15 +57,15 @@ struct LanguageSettingsView: View {
                     .background(Color.red.opacity(0.1))
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 } else {
-                    SettingsNote(text: "Blyp translates between \(selectedLanguage.shortName) and \(selectedTargetLanguage.shortName). Make sure your AI model supports both.")
+                    SettingsNote(text: tr("Blyp translates between %@ and %@. Make sure your AI model supports both.", selectedLanguage.shortName, selectedTargetLanguage.shortName))
                 }
             } header: {
                 SettingsSectionHeader(symbol: "globe", color: .green,
-                                      title: "Languages", subtitle: "Your native + foreign pair")
+                                      title: tr("Languages"), subtitle: tr("Your native + foreign pair"))
             }
 
             Section {
-                Picker("⌥D Read (popup)", selection: $readDirection) {
+                Picker(tr("Read (popup)"), selection: $readDirection) {
                     ForEach(TranslationDirection.allCases) { dir in
                         Text(dir.label(native: selectedLanguage, foreign: selectedTargetLanguage))
                             .tag(dir)
@@ -76,7 +76,7 @@ struct LanguageSettingsView: View {
                     AppSettings.readDirection = newValue
                 }
 
-                Picker("⌥R Rewrite (replace in place)", selection: $rewriteDirection) {
+                Picker(tr("Rewrite (replace in place)"), selection: $rewriteDirection) {
                     ForEach(TranslationDirection.allCases) { dir in
                         Text(dir.label(native: selectedLanguage, foreign: selectedTargetLanguage))
                             .tag(dir)
@@ -87,13 +87,13 @@ struct LanguageSettingsView: View {
                     AppSettings.rewriteDirection = newValue
                 }
 
-                SettingsNote(text: "Auto detects the selected text's language and translates to the other one. Choose a fixed direction if you only ever translate one way, or if mixed-language text gets mis-detected.")
+                SettingsNote(text: tr("Auto detects the selected text's language and translates to the other one. Choose a fixed direction if you only ever translate one way, or if mixed-language text gets mis-detected."))
             } header: {
                 SettingsSectionHeader(symbol: "arrow.left.arrow.right.circle.fill", color: .orange,
-                                      title: "Translation Direction", subtitle: "Per shortcut · auto or fixed")
+                                      title: tr("Translation Direction"), subtitle: tr("Per shortcut · auto or fixed"))
             }
 
         }
-        .settingsPage("Language")
+        .settingsPage(tr("Language"))
     }
 }

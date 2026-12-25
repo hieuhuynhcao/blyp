@@ -56,9 +56,9 @@ enum TranslationBackend: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .apple: return "Apple Translation"
+        case .apple: return tr("Apple Translation")
         case .ollama: return "Ollama"
-        case .openai: return "OpenAI-compatible"
+        case .openai: return tr("OpenAI-compatible")
         }
     }
 }
@@ -72,9 +72,9 @@ enum SelectionTrigger: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .none: return "Off (shortcut only)"
-        case .icon: return "Show floating icon"
-        case .auto: return "Auto-translate"
+        case .none: return tr("Off (shortcut only)")
+        case .icon: return tr("Show floating icon")
+        case .auto: return tr("Auto-translate")
         }
     }
 }
@@ -90,12 +90,12 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .smartPopup: return "Smart translate · popup"
-        case .nativePopup: return "Translate to native language · popup"
-        case .foreignPopup: return "Translate to foreign language · popup"
-        case .smartReplace: return "Smart translate · replace"
-        case .nativeReplace: return "Translate to native language · replace"
-        case .foreignReplace: return "Translate to foreign language · replace"
+        case .smartPopup: return tr("Smart translate · popup")
+        case .nativePopup: return tr("Translate to native language · popup")
+        case .foreignPopup: return tr("Translate to foreign language · popup")
+        case .smartReplace: return tr("Smart translate · replace")
+        case .nativeReplace: return tr("Translate to native language · replace")
+        case .foreignReplace: return tr("Translate to foreign language · replace")
         }
     }
     var usesPopup: Bool {
@@ -116,10 +116,10 @@ enum RewriteStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .faithful: return "Faithful (plain translation)"
-        case .formal: return "Formal"
-        case .casual: return "Casual / spoken"
-        case .polished: return "Polished"
+        case .faithful: return tr("Faithful (plain translation)")
+        case .formal: return tr("Formal")
+        case .casual: return tr("Casual / spoken")
+        case .polished: return tr("Polished")
         }
     }
     /// 注入到 prompt 的风格指令；faithful 返回 nil
@@ -141,7 +141,7 @@ enum PopupStyle: String, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .glass: return "Liquid Glass"
-        case .minimal: return "Minimal"
+        case .minimal: return tr("Minimal")
         }
     }
 }
@@ -176,6 +176,7 @@ enum AppSettings {
         static let popupFontSize = "popupFontSize"
         static let popupSize = "popupSize"
         static let skipApps = "appSkipList"
+        static let showsInDock = "showsInDock"
         static let hasCompletedFirstLaunch = "hasCompletedFirstLaunch"
     }
 
@@ -185,6 +186,8 @@ enum AppSettings {
         get { d.object(forKey: Keys.enabled) as? Bool ?? true }
         set { d.set(newValue, forKey: Keys.enabled) }
     }
+
+    static var showsInDock: Bool { d.object(forKey: Keys.showsInDock) as? Bool ?? true }
 
     // MARK: 快捷键
     static var readShortcut: KeyboardShortcutPreference? {

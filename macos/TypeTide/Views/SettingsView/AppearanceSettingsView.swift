@@ -9,36 +9,36 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Style", selection: $styleRaw) {
+                Picker(tr("Style"), selection: $styleRaw) {
                     ForEach(PopupStyle.allCases) { Text($0.displayName).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
-                SettingsNote(text: "Minimal uses a plain background without glass. Choose it for the lightest rendering.")
+                SettingsNote(text: tr("Minimal uses a plain background without glass. Choose it for the lightest rendering."))
 
                 Slider(value: $sheetOpacity, in: Theme.Popup.sheetOpacities) {
-                    Text("Text background")
+                    Text(tr("Text background"))
                 } minimumValueLabel: {
-                    Text("Clearer").font(.caption)
+                    Text(tr("Clearer")).font(.caption)
                 } maximumValueLabel: {
-                    Text("Solid").font(.caption)
+                    Text(tr("Solid")).font(.caption)
                 }
-                SettingsNote(text: "The range keeps text readable on any background. Reduce Transparency and Increase Contrast in System Settings always make it solid.")
+                SettingsNote(text: tr("The range keeps text readable on any background. Reduce Transparency and Increase Contrast in System Settings always make it solid."))
             } header: {
                 SettingsSectionHeader(symbol: "circle.lefthalf.filled", color: .indigo,
-                                      title: "Translation window", subtitle: "Also applies to the floating icon")
+                                      title: tr("Translation window"), subtitle: tr("Also applies to the floating icon"))
             }
 
             Section {
-                Stepper("Text size: \(Int(fontSize)) pt", value: $fontSize, in: Theme.Popup.fontSizes, step: 1)
+                Stepper(tr("Text size: %@ pt", "\(Int(fontSize))"), value: $fontSize, in: Theme.Popup.fontSizes, step: 1)
                 HStack {
-                    Text(popupSize == nil ? "Window size follows the text" : "Window size is the one you dragged")
+                    Text(popupSize == nil ? tr("Window size follows the text") : tr("Window size is the one you dragged"))
                     Spacer()
-                    Button("Use Automatic Size") { popupSize = nil }.disabled(popupSize == nil)
+                    Button(tr("Use Automatic Size")) { popupSize = nil }.disabled(popupSize == nil)
                 }
             } header: {
-                SettingsSectionHeader(symbol: "textformat.size", color: .blue, title: "Text and size")
+                SettingsSectionHeader(symbol: "textformat.size", color: .blue, title: tr("Text and size"))
             }
         }
-        .settingsPage("Appearance")
+        .settingsPage(tr("Appearance"))
     }
 }

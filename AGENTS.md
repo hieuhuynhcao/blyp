@@ -27,13 +27,13 @@ pair, per-shortcut direction (auto-detect or fixed), 4 rewrite styles.
 - `Core/` — `SelectionCapture` (AX `kAXSelectedText` + synthetic-⌘C fallback, restores clipboard), `TextReplacer` (synthetic paste, undo-safe), `TriggerController` (orchestrates read/write), `SelectionMonitor` (global mouse-up → AX selection; `SelectionSignal` decides when to show the icon), `PopupPositioner`, `Keyboard`, `Pasteboard`, `AccessibilityPermission`, `LaunchAtLogin`.
 - `Translation/` — `TranslationProvider` protocol; `AppleTranslationProvider` (Apple Translation framework, faithful only, no prompt), `OllamaProvider`, `OpenAIProvider` (SSE); `TranslationService` (routing + cache + style); `TranslationCache`; `OllamaModelResolver` (installed models + recommendation).
 - `UI/` — `TranslationPopupView` + `PopupController`, `SelectionIconWindow`.
-- `Config/` — `AppSettings` (single source of truth, UserDefaults-backed), `LLMProfileStore` (LLM profiles; keys in the Keychain by profile id), `PromptStore`, `LanguageConfig`.
+- `Config/` — `AppSettings` (single source of truth, UserDefaults-backed), `LLMProfileStore` (LLM profiles; keys in the Keychain by profile id), `PromptStore`, `AppLanguage` (`tr("English text")`; Vietnamese text in `Vietnamese.swift`, required by `InterfaceTextTests`), `LanguageConfig`.
 - `Services/` — `GlobalShortcutCenter` (Carbon, multi-hotkey), `SystemServiceProvider`.
 - `Views/` — `SettingsView/*` (General, Behavior, LLMs, Language, Models, Shortcuts, Skip Apps, About).
 
 ### Conventions & gotchas
 
-- **No sandbox** (`TypeTide.entitlements` empty) — needs Accessibility + CGEvent posting. `LSUIElement = true` (menu-bar only).
+- **No sandbox** (`TypeTide.entitlements` empty) — needs Accessibility + CGEvent posting. `LSUIElement = true`, but the app shows itself in the Dock at launch unless `showsInDock` is off.
 - **Sign dev builds** (Apple Development team is configured) so the Accessibility grant persists across rebuilds; an unsigned/ad-hoc build’s grant won’t stick.
 - Carbon hotkeys fire without Accessibility, but capture/replace are guarded by `AccessibilityPermission.isGranted`.
 - Read direction: detected → `LanguageConfig.sourceLanguage` (native). Write: native → `targetLanguage`.

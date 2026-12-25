@@ -6,18 +6,35 @@
 import SwiftUI
 
 enum PreferencesSection: String, CaseIterable, Identifiable {
-    case general = "General"
-    case behavior = "Behavior"
-    case appearance = "Appearance"
-    case llms = "LLMs"
-    case prompts = "Prompts"
-    case language = "Language"
-    case shortcuts = "Shortcuts"
-    case skipApps = "Skip Apps"
-    case diagnostics = "Diagnostics"
-    case about = "About"
+    case general
+    case behavior
+    case appearance
+    case llms
+    case usage
+    case prompts
+    case language
+    case shortcuts
+    case skipApps
+    case diagnostics
+    case about
 
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: return tr("General")
+        case .behavior: return tr("Behavior")
+        case .appearance: return tr("Appearance")
+        case .llms: return tr("LLMs")
+        case .usage: return tr("Usage")
+        case .prompts: return tr("Prompts")
+        case .language: return tr("Language")
+        case .shortcuts: return tr("Shortcuts")
+        case .skipApps: return tr("Skip Apps")
+        case .diagnostics: return tr("Diagnostics")
+        case .about: return tr("About")
+        }
+    }
 
     var icon: String {
         switch self {
@@ -25,6 +42,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .behavior: return "wand.and.stars"
         case .appearance: return "circle.lefthalf.filled"
         case .llms: return "server.rack"
+        case .usage: return "chart.bar.fill"
         case .prompts: return "text.quote"
         case .language: return "globe"
         case .shortcuts: return "keyboard.fill"
@@ -41,6 +59,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .behavior: return .purple
         case .appearance: return .indigo
         case .llms: return .teal
+        case .usage: return .mint
         case .prompts: return .orange
         case .language: return .green
         case .shortcuts: return .pink

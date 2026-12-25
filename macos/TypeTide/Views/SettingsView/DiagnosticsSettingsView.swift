@@ -24,19 +24,19 @@ struct DiagnosticsSettingsView: View {
         Form {
             Section {
                 LazyVGrid(columns: metricColumns, alignment: .leading, spacing: Theme.Spacing.medium) {
-                    metricCard("Captures", value: "\(captureSuccesses)", symbol: "text.magnifyingglass")
-                    metricCard("Replacements", value: "\(replacementSuccesses)", symbol: "arrow.left.arrow.right")
-                    metricCard("Translations", value: "\(translations.count)", symbol: "character.book.closed")
-                    metricCard("Avg. first token", value: averageFirstToken.map { "\($0) ms" } ?? "—", symbol: "bolt.fill")
+                    metricCard(tr("Captures"), value: "\(captureSuccesses)", symbol: "text.magnifyingglass")
+                    metricCard(tr("Replacements"), value: "\(replacementSuccesses)", symbol: "arrow.left.arrow.right")
+                    metricCard(tr("Translations"), value: "\(translations.count)", symbol: "character.book.closed")
+                    metricCard(tr("Avg. first token"), value: averageFirstToken.map { "\($0) ms" } ?? "—", symbol: "bolt.fill")
                 }
             } header: {
                 SettingsSectionHeader(symbol: "waveform.path.ecg", color: .purple,
-                                      title: "Local Diagnostics", subtitle: "Up to 500 recent operational events")
+                                      title: tr("Local Diagnostics"), subtitle: tr("Up to 500 recent operational events"))
             }
 
             Section {
                 SettingsNote(
-                    text: "Stored only on this Mac. Blyp never records selected text, translations, clipboard contents, app names, endpoint URLs, or credentials.",
+                    text: tr("Stored only on this Mac. Blyp never records selected text, translations, clipboard contents, app names, endpoint URLs, or credentials."),
                     symbol: "lock.shield.fill",
                     tint: .green
                 )
@@ -44,10 +44,10 @@ struct DiagnosticsSettingsView: View {
                     Button {
                         Task { await prepareExport() }
                     } label: {
-                        Label("Export Report…", systemImage: "square.and.arrow.up")
+                        Label(tr("Export Report…"), systemImage: "square.and.arrow.up")
                     }
                     Spacer()
-                    Button("Clear Diagnostics", role: .destructive) {
+                    Button(tr("Clear Diagnostics"), role: .destructive) {
                         Task {
                             await LocalDiagnostics.shared.removeAll()
                             await reload()
@@ -56,22 +56,22 @@ struct DiagnosticsSettingsView: View {
                     .disabled(events.isEmpty)
                 }
             } header: {
-                SettingsSectionHeader(symbol: "hand.raised.fill", color: .green, title: "Privacy & Control")
+                SettingsSectionHeader(symbol: "hand.raised.fill", color: .green, title: tr("Privacy & Control"))
             }
 
             Section {
                 if events.isEmpty {
-                    ContentUnavailableView("No diagnostics yet", systemImage: "waveform.path.ecg",
-                                           description: Text("Use Blyp or run a backend test to create local events."))
+                    ContentUnavailableView(tr("No diagnostics yet"), systemImage: "waveform.path.ecg",
+                                           description: Text(tr("Events appear here once you use Blyp.")))
                 } else {
                     ForEach(events.suffix(12).reversed()) { event in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(event.name.rawValue).font(.callout.weight(.medium))
+                                Text(event.name.title).font(.callout.weight(.medium))
                                 Text(event.timestamp, style: .time).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(event.outcome)
+                            Text(event.outcome == "success" ? tr("Succeeded") : event.outcome == "failure" ? tr("Failed") : event.outcome)
                                 .foregroundStyle(event.outcome == "failure" ? .orange : .secondary)
                             if let total = event.totalMilliseconds {
                                 Text("\(total) ms").monospacedDigit().foregroundStyle(.secondary)
@@ -80,10 +80,10 @@ struct DiagnosticsSettingsView: View {
                     }
                 }
             } header: {
-                SettingsSectionHeader(symbol: "clock.arrow.circlepath", color: .blue, title: "Recent Events")
+                SettingsSectionHeader(symbol: "clock.arrow.circlepath", color: .blue, title: tr("Recent Events"))
             }
         }
-        .settingsPage("Diagnostics")
+        .settingsPage(tr("Diagnostics"))
         .task { await reload() }
         .fileExporter(
             isPresented: $isExporting,
@@ -113,6 +113,18 @@ struct DiagnosticsSettingsView: View {
         guard let data = try? await LocalDiagnostics.shared.exportData() else { return }
         exportDocument = DiagnosticsDocument(data: data)
         isExporting = true
+    }
+}
+
+private extension DiagnosticEventName {
+    var title: String {
+        switch self {
+        case .selectionCapture: tr("Read selection")
+        case .translation: tr("Translation")
+        case .replacement: tr("Replace text")
+        case .shortcutRegistration: tr("Register shortcut")
+        case .backendHealthCheck: tr("Connection test")
+        }
     }
 }
 

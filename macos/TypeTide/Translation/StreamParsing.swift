@@ -36,6 +36,7 @@ enum OpenAISSEDecoder {
         /// Some servers report a failure inside a stream that began with HTTP 200.
         var error: String?
         var isDone = false
+        var usage: TokenUsage?
     }
 
     static func content(from line: String) -> String? { chunk(from: line)?.content }
@@ -47,10 +48,11 @@ enum OpenAISSEDecoder {
         guard let data = payload.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         if let error = json["error"], !(error is NSNull) {
-            return Chunk(error: providerError(from: payload) ?? "The server reported an error.")
+            return Chunk(error: providerError(from: payload) ?? tr("The server reported an error."))
         }
         let choice = (json["choices"] as? [[String: Any]])?.first
         let content = (choice?["delta"] as? [String: Any])?["content"] as? String
-        return Chunk(content: content?.isEmpty == false ? content : nil, finishReason: choice?["finish_reason"] as? String)
+        return Chunk(content: content?.isEmpty == false ? content : nil, finishReason: choice?["finish_reason"] as? String,
+                     usage: TokenUsage(openAI: json["usage"]))
     }
 }

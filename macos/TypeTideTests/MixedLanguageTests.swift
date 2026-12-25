@@ -11,6 +11,12 @@ private let mixed = """
 
 @MainActor
 final class MixedLanguageTests: XCTestCase {
+    override func invokeTest() {
+        AppLanguage.override = .english   // these check English messages
+        defer { AppLanguage.override = nil }
+        super.invokeTest()
+    }
+
     override func tearDown() async throws { TranslationService.shared.providerOverride = nil }
 
     private func requireApplePacks() async throws {

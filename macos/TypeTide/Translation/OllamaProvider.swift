@@ -12,14 +12,17 @@ struct OllamaProvider: TranslationProvider {
     let baseURL: String
     let model: String
     let temperature: Double?
+    let onUsage: ((TokenUsage?) -> Void)?
     var cacheIdentity: String {
         [id, baseURL.trimmingTrailingSlash, model, temperature.map { "\($0)" } ?? "default"].joined(separator: "\u{1F}")
     }
 
-    init(baseURL: String = OllamaConfig.baseURL, model: String, temperature: Double? = 0.3) {
+    init(baseURL: String = OllamaConfig.baseURL, model: String, temperature: Double? = 0.3,
+         onUsage: ((TokenUsage?) -> Void)? = nil) {
         self.baseURL = baseURL
         self.model = model
         self.temperature = temperature
+        self.onUsage = onUsage
     }
 
     func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> {
@@ -28,7 +31,7 @@ struct OllamaProvider: TranslationProvider {
         return AsyncThrowingStream { continuation in
             let task = Task {
                 guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    continuation.finish(throwing: TranslationError.notConfigured("Missing Ollama model. Choose one in Settings → LLMs."))
+                    continuation.finish(throwing: TranslationError.notConfigured(tr("Missing Ollama model. Choose one in Settings → LLMs.")))
                     return
                 }
                 let url: URL
@@ -42,12 +45,12 @@ struct OllamaProvider: TranslationProvider {
                     do {
                         try await performOllamaRequest(
                             url: url, model: model, prompt: prompt, temperature: temperature, disableThinking: true,
-                            continuation: continuation)
+                            continuation: continuation, onUsage: onUsage)
                     } catch let error as OllamaHTTPError where error.statusCode == 400 && !Task.isCancelled {
                         // 老版本 Ollama 不认识 think 字段；与 Windows 一致，去掉后兼容重试。
                         try await performOllamaRequest(
                             url: url, model: model, prompt: prompt, temperature: temperature, disableThinking: false,
-                            continuation: continuation)
+                            continuation: continuation, onUsage: onUsage)
                     }
                     continuation.finish()
                 } catch {
@@ -76,7 +79,8 @@ private func performOllamaRequest(
     prompt: String,
     temperature: Double?,
     disableThinking: Bool,
-    continuation: AsyncThrowingStream<String, Error>.Continuation
+    continuation: AsyncThrowingStream<String, Error>.Continuation,
+    onUsage: ((TokenUsage?) -> Void)?
 ) async throws {
     var options: [String: Any] = ["top_p": OllamaConfig.topP, "top_k": OllamaConfig.topK]
     if let temperature { options["temperature"] = temperature }
@@ -96,7 +100,7 @@ private func performOllamaRequest(
 
     let (bytes, response) = try await URLSession.shared.bytes(for: request)
     guard let http = response as? HTTPURLResponse else {
-        throw TranslationError.network("Invalid response from Ollama")
+        throw TranslationError.network(tr("Invalid response from Ollama"))
     }
     guard (200...299).contains(http.statusCode) else {
         var responseBody = ""
@@ -107,6 +111,8 @@ private func performOllamaRequest(
         throw OllamaHTTPError(statusCode: http.statusCode, body: responseBody)
     }
 
+    var usage: TokenUsage?
+    defer { onUsage?(usage) }
     for try await line in bytes.lines {
         if Task.isCancelled { return }
         guard let data = line.data(using: .utf8),
@@ -115,7 +121,10 @@ private func performOllamaRequest(
         if let delta = json["response"] as? String, !delta.isEmpty {
             continuation.yield(delta)
         }
-        if json["done"] as? Bool == true { return }
+        if json["done"] as? Bool == true {
+            if let input = json["prompt_eval_count"] as? Int { usage = .init(input: input, output: json["eval_count"] as? Int ?? 0) }
+            return
+        }
     }
     if !Task.isCancelled { throw TranslationError.network(Endpoint.interrupted) }
 }

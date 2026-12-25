@@ -20,7 +20,7 @@ struct BehaviorSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("After selecting text", selection: $selectionRaw) {
+                Picker(tr("After selecting text"), selection: $selectionRaw) {
                     ForEach(SelectionTrigger.allCases) { t in
                         Text(t.displayName).tag(t.rawValue)
                     }
@@ -29,46 +29,46 @@ struct BehaviorSettingsView: View {
                     TriggerController.shared.applyEnabledState()
                 }
                 if selectionRaw == SelectionTrigger.icon.rawValue {
-                    Toggle("Also in apps that don’t report the selection", isOn: $iconWithoutText)
-                    SettingsNote(text: "For apps like VS Code, Slack or Claude: shows the icon after you drag, double-click or triple-click. Blyp can’t tell whether text was really selected, so the icon sometimes appears for nothing. It copies the selection only when you click the icon.")
+                    Toggle(tr("Also in apps that don’t report the selection"), isOn: $iconWithoutText)
+                    SettingsNote(text: tr("For apps like VS Code, Slack or Claude: shows the icon after you drag, double-click or triple-click. Blyp can’t tell whether text was really selected, so the icon sometimes appears for nothing. It copies the selection only when you click the icon."))
                 }
-                SettingsNote(text: "“Show floating icon” pops a small button next to your selection; “Auto-translate” shows the translation immediately. The shortcut always works regardless.")
+                SettingsNote(text: tr("“Show floating icon” pops a small button next to your selection; “Auto-translate” shows the translation immediately. The shortcut always works regardless."))
 
             } header: {
                 SettingsSectionHeader(symbol: "text.viewfinder", color: .blue,
-                                      title: "Selection translation", subtitle: "Choose what happens after selecting text")
+                                      title: tr("Selection translation"), subtitle: tr("Choose what happens after selecting text"))
             }
 
             Section {
-                Toggle("Keep formatting", isOn: $keepsFormatting)
+                Toggle(tr("Keep formatting"), isOn: $keepsFormatting)
                 SettingsNote(text: keepsFormatting
-                             ? "Keeps paragraphs, lists, headings, tables, bold, italic and links. To read them, Blyp briefly copies your selection with ⌘C, then restores your clipboard. Code and URLs aren’t translated."
-                             : "Blyp reads and pastes plain text only.")
+                             ? tr("Keeps paragraphs, lists, headings, tables, bold, italic and links. To read them, Blyp briefly copies your selection with ⌘C, then restores your clipboard. Code and URLs aren’t translated.")
+                             : tr("Blyp reads and pastes plain text only."))
             } header: {
-                SettingsSectionHeader(symbol: "textformat", color: .indigo, title: "Formatting")
+                SettingsSectionHeader(symbol: "textformat", color: .indigo, title: tr("Formatting"))
             }
 
             Section {
                 Toggle(isOn: $rewritePreview) {
-                    SettingsLabel(symbol: "eye.fill", color: .teal, title: "Preview before replacing")
+                    SettingsLabel(symbol: "eye.fill", color: .teal, title: tr("Preview before replacing"))
                 }
                 SettingsNote(text: rewritePreview
-                             ? "Rewrite shows the result in a popup; click Replace to apply."
-                             : "Rewrite replaces the text in place immediately (undo with ⌘Z).")
+                             ? tr("Rewrite shows the result in a popup; click Replace to apply.")
+                             : tr("Rewrite replaces the text in place immediately (undo with ⌘Z)."))
 
-                Picker("Style", selection: $rewriteStyleRaw) {
+                Picker(tr("Style"), selection: $rewriteStyleRaw) {
                     ForEach(RewriteStyle.allCases) { s in
                         Text(s.displayName).tag(s.rawValue)
                     }
                 }
                 if llms.defaultProfile.kind == .apple {
-                    SettingsNote(text: "Apple Translation supports the Faithful style only. Select Faithful here, or choose another default in LLMs for other styles.", tint: .orange)
+                    SettingsNote(text: tr("Apple Translation supports the Faithful style only. Select Faithful here, or choose another default in LLMs for other styles."), tint: .orange)
                 }
             } header: {
                 SettingsSectionHeader(symbol: "pencil.and.outline", color: .purple,
-                                      title: "Rewrite & replace", subtitle: "Control preview and writing style")
+                                      title: tr("Rewrite & replace"), subtitle: tr("Control preview and writing style"))
             }
         }
-        .settingsPage("Behavior")
+        .settingsPage(tr("Behavior"))
     }
 }

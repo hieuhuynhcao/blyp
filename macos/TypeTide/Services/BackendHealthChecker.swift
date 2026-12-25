@@ -43,7 +43,7 @@ enum BackendHealthChecker {
             let first = firstToken.map { start.duration(to: $0).milliseconds }
             let result = BackendHealthResult(
                 status: .success,
-                message: "Connected and translated successfully.",
+                message: tr("Connected and translated successfully."),
                 firstTokenMilliseconds: first,
                 totalMilliseconds: total
             )

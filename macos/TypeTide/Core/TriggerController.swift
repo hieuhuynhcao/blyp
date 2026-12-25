@@ -102,11 +102,11 @@ final class TriggerController {
                     Task { @MainActor in
                         let copied = await SelectionCapture.readSelection()
                         guard let text = copied?.text ?? text else {
-                            self.presentCaptureFailure("No text was selected, or this app doesn’t allow copying it.")
+                            self.presentCaptureFailure(tr("No text was selected, or this app doesn’t allow copying it."))
                             return
                         }
                         guard text.count <= self.maximumInputCharacters else {
-                            self.presentCaptureFailure("The selection is too long (\(text.count) characters; maximum \(self.maximumInputCharacters)).")
+                            self.presentCaptureFailure(tr("The selection is too long (%@ characters; maximum %@).", "\(text.count)", "\(self.maximumInputCharacters)"))
                             return
                         }
                         self.presentRead(text: text, document: copied?.document,
@@ -138,11 +138,11 @@ final class TriggerController {
         guard !AppSettings.shouldSkipFrontmostApplication() else { return }
         Task { @MainActor in
             guard let cap = await SelectionCapture.readSelection() else {
-                presentCaptureFailure("Couldn’t read selected text. The app may not expose its selection and the clipboard fallback received no text.")
+                presentCaptureFailure(tr("Couldn’t read selected text. The app may not expose its selection and the clipboard fallback received no text."))
                 return
             }
             guard cap.text.count <= maximumInputCharacters else {
-                presentCaptureFailure("The selection is too long (\(cap.text.count) characters; maximum \(maximumInputCharacters)).")
+                presentCaptureFailure(tr("The selection is too long (%@ characters; maximum %@).", "\(cap.text.count)", "\(maximumInputCharacters)"))
                 return
             }
             presentRead(text: cap.text, document: cap.document, element: cap.element, range: cap.range,
@@ -153,7 +153,7 @@ final class TriggerController {
     private func presentCaptureFailure(_ message: String) {
         let mouse = NSEvent.mouseLocation
         let anchor = NSRect(x: mouse.x, y: mouse.y, width: 1, height: 1)
-        let model = PopupController.shared.show(original: "No selection", target: nativeLanguage,
+        let model = PopupController.shared.show(original: tr("No selection"), target: nativeLanguage,
                                                 anchor: anchor, onReplace: nil)
         model.failTranslation(message)
     }
@@ -252,7 +252,7 @@ final class TriggerController {
                 guard !Task.isCancelled else { return output.cancel() }
                 output.finish()
                 model.finishTranslation()
-                if model.phase == .failed { model.failTranslation("No translation returned") }
+                if model.phase == .failed { model.failTranslation(tr("No translation returned")) }
             } catch {
                 output.cancel()
                 guard !Task.isCancelled else { return }
@@ -294,12 +294,12 @@ final class TriggerController {
         rewriteTask = Task { @MainActor [self] in
             guard let cap = await SelectionCapture.captureForRewrite() else {
                 guard isCurrentRewrite(requestID) else { return }
-                presentCaptureFailure("Couldn’t read text to rewrite. Select text, or place the cursor in an editable text field, then try again.")
+                presentCaptureFailure(tr("Couldn’t read text to rewrite. Select text, or place the cursor in an editable text field, then try again."))
                 return
             }
             guard isCurrentRewrite(requestID) else { return }
             guard cap.text.count <= maximumInputCharacters else {
-                presentCaptureFailure("The text is too long (\(cap.text.count) characters; maximum \(maximumInputCharacters)).")
+                presentCaptureFailure(tr("The text is too long (%@ characters; maximum %@).", "\(cap.text.count)", "\(maximumInputCharacters)"))
                 return
             }
             let style = AppSettings.rewriteStyle

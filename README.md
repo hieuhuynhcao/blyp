@@ -7,6 +7,8 @@ App dịch cá nhân trên thanh menu macOS: bôi đen chữ ở app bất kỳ 
 - Ngôn ngữ mặc định: Anh ↔ Việt.
 - Dịch bằng Apple Translation (mặc định, chạy trên máy), Ollama, hoặc API tương thích OpenAI.
 - Lưu nhiều LLM (Settings → LLMs), đổi ngay trong bảng dịch. Bảng luôn ghi "Trên máy" hoặc "Cloud"; khi lỗi, Blyp không tự chuyển sang LLM khác. API key nằm trong Keychain.
+- Settings → Mức sử dụng: số token và chi phí ước tính theo tháng của từng LLM cloud. Giá do bạn nhập.
+- Giao diện tiếng Việt (mặc định) hoặc tiếng Anh, đổi trong mục Chung. Có thể ẩn app khỏi Dock.
 - Prompt tự chỉnh cho Ollama và API (Settings → Prompts), đổi nhanh ngay trong bảng dịch.
 - Giữ đoạn, danh sách, tiêu đề, bảng, đậm/nghiêng và link khi dịch, copy và thay chữ. Tắt được trong Settings → Behavior → Keep formatting.
 - Phím tắt mặc định: ⌥D để dịch, ⌥R để viết lại tại chỗ.

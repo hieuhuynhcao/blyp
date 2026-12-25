@@ -2,6 +2,12 @@ import XCTest
 @testable import TypeTide
 
 final class OpenAIProviderTests: XCTestCase {
+    override func invokeTest() {
+        AppLanguage.override = .english   // these check English messages
+        defer { AppLanguage.override = nil }
+        super.invokeTest()
+    }
+
     func testMissingAPIKeyFailsBeforeNetworkRequest() async {
         let provider = OpenAIProvider(baseURL: "https://example.com/v1", apiKey: "", model: "test")
 

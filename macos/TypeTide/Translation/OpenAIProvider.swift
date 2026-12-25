@@ -14,15 +14,19 @@ struct OpenAIProvider: TranslationProvider {
     let apiKey: String
     let model: String
     let temperature: Double?
+    /// Called once per request that the service accepted; nil if it gave no numbers.
+    let onUsage: ((TokenUsage?) -> Void)?
     var cacheIdentity: String {
         [id, baseURL.trimmingTrailingSlash, model, temperature.map { "\($0)" } ?? "default"].joined(separator: "\u{1F}")
     }
 
-    init(baseURL: String, apiKey: String, model: String, temperature: Double? = 0.3) {
+    init(baseURL: String, apiKey: String, model: String, temperature: Double? = 0.3,
+         onUsage: ((TokenUsage?) -> Void)? = nil) {
         self.baseURL = baseURL
         self.apiKey = apiKey
         self.model = model
         self.temperature = temperature
+        self.onUsage = onUsage
     }
 
     func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> {
@@ -38,11 +42,11 @@ struct OpenAIProvider: TranslationProvider {
                 }
                 // Servers on this Mac (LM Studio, llama.cpp…) usually have no key.
                 guard !apiKey.isEmpty || Endpoint.isLoopback(baseURL) else {
-                    continuation.finish(throwing: TranslationError.notConfigured("Missing API key. Add it in Settings → LLMs."))
+                    continuation.finish(throwing: TranslationError.notConfigured(tr("Missing API key. Add it in Settings → LLMs.")))
                     return
                 }
                 guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    continuation.finish(throwing: TranslationError.notConfigured("Missing model name. Add it in Settings → LLMs."))
+                    continuation.finish(throwing: TranslationError.notConfigured(tr("Missing model name. Add it in Settings → LLMs.")))
                     return
                 }
 
@@ -62,10 +66,17 @@ struct OpenAIProvider: TranslationProvider {
                     ]
                 ]
                 if let temperature = self.temperature { body["temperature"] = temperature }
-                req.httpBody = try? JSONSerialization.data(withJSONObject: body)
 
                 do {
-                    let (bytes, response) = try await URLSession.shared.bytes(for: req)
+                    if onUsage != nil { body["stream_options"] = ["include_usage": true] }
+                    req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+                    var (bytes, response) = try await URLSession.shared.bytes(for: req)
+                    if let status = (response as? HTTPURLResponse)?.statusCode, [400, 422].contains(status), onUsage != nil {
+                        // A server that doesn't know this option still has to translate.
+                        body["stream_options"] = nil
+                        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+                        (bytes, response) = try await URLSession.shared.bytes(for: req)
+                    }
                     if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                         var responseBody = ""
                         for try await line in bytes.lines {
@@ -76,17 +87,21 @@ struct OpenAIProvider: TranslationProvider {
                         continuation.finish(throwing: TranslationError.network(message))
                         return
                     }
-                    var isComplete = false
+                    var isComplete = false, isCut = false
+                    var usage: TokenUsage?
+                    defer { onUsage?(usage) }   // stopped requests are billed too
                     for try await line in bytes.lines {
                         if Task.isCancelled { break }
                         guard let chunk = OpenAISSEDecoder.chunk(from: line) else { continue }
+                        usage = chunk.usage ?? usage
                         if let error = chunk.error { throw TranslationError.network(error) }
                         if let content = chunk.content { continuation.yield(content) }
-                        if chunk.finishReason == "length" {
-                            throw TranslationError.network("The model reached its length limit before finishing. Select less text or use another model.")
-                        }
+                        if chunk.finishReason == "length" { isCut = true }
                         if chunk.finishReason != nil || chunk.isDone { isComplete = true }
                         if chunk.isDone { break }
+                    }
+                    if isCut {
+                        throw TranslationError.network(tr("The model reached its length limit before finishing. Select less text or use another model."))
                     }
                     // Without an end marker the text may stop in the middle.
                     guard isComplete || Task.isCancelled else { throw TranslationError.network(Endpoint.interrupted) }

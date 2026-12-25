@@ -21,16 +21,16 @@ enum AppleTranslation {
 
     /// Why a pair can't be translated right now; nil when it is ready.
     static func problem(_ status: LanguageAvailability.Status, from source: Language, to target: Language) -> String? {
-        let pair = "\(source.promptName) → \(target.promptName)"
+        let pair = "\(tr(source.promptName)) → \(tr(target.promptName))"
         switch status {
         case .installed:
             return nil
         case .supported:
-            return "The Apple language pack for \(pair) isn't downloaded yet. Download it in Settings → LLMs, then try again."
+            return tr("The Apple language pack for %@ isn't downloaded yet. Download it in Settings → LLMs, then try again.", pair)
         case .unsupported:
-            return "Apple Translation doesn't support \(pair). Choose another language, or use Ollama or an API backend."
+            return tr("Apple Translation doesn't support %@. Choose another language, or use Ollama or an API backend.", pair)
         @unknown default:
-            return "Apple Translation isn't available for \(pair)."
+            return tr("Apple Translation isn't available for %@.", pair)
         }
     }
 }
@@ -57,16 +57,16 @@ struct AppleTranslationProvider: TranslationProvider {
     func translate(_ requests: [TranslationRequest]) async throws -> [String] {
         guard let first = requests.first else { return [] }
         guard first.style == .faithful else {
-            throw TranslationError.notConfigured("Apple Translation supports the Faithful style only. Choose Faithful in Behavior settings, or use Ollama or an API backend for other styles.")
+            throw TranslationError.notConfigured(tr("Apple Translation supports the Faithful style only. Choose Faithful in Behavior settings, or use Ollama or an API backend for other styles."))
         }
         let text = requests.map(\.text).joined(separator: "\n")
         guard var source = first.source ?? Language.detect(in: text) else {
-            throw TranslationError.notConfigured("Couldn't detect the source language. Choose a fixed translation direction in Language settings.")
+            throw TranslationError.notConfigured(tr("Couldn't detect the source language. Choose a fixed translation direction in Language settings."))
         }
         if source == first.target {
             // Mixed text is often detected as the target language because of a few words.
             guard let other = source.mainOtherLanguage(in: text) else {
-                throw TranslationError.notConfigured("The text is already in \(source.promptName). Choose another target language.")
+                throw TranslationError.notConfigured(tr("The text is already in %@. Choose another target language.", tr(source.promptName)))
             }
             source = other
         }

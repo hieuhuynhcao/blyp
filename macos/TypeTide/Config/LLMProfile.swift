@@ -11,6 +11,15 @@ struct LLMProfile: Codable, Identifiable, Hashable {
     var model = ""
     /// Nil leaves it to the server; some models refuse any value but their own.
     var temperature: Double? = 0.3
+    /// USD per million tokens, entered by the user, to estimate the cost.
+    var inputPrice: Double?
+    var outputPrice: Double?
+
+    /// Accepts "0.3" and "0,3".
+    static func price(_ text: String) -> Double? {
+        let number = Double(text.trimmingCharacters(in: .whitespaces).replacing(",", with: "."))
+        return number.flatMap { $0 >= 0 && $0.isFinite ? $0 : nil }
+    }
 
     static let apple = LLMProfile(id: "apple", name: "Apple", kind: .apple)
 
@@ -24,7 +33,7 @@ struct LLMProfile: Codable, Identifiable, Hashable {
         }
     }
 
-    var place: String { isOnDevice ? "Trên máy" : "Cloud" }
+    var place: String { isOnDevice ? tr("On this Mac") : "Cloud" }
     var label: String { "\(name) · \(place)" }
 }
 
@@ -33,20 +42,28 @@ struct LLMPreset: Identifiable {
     let name: String
     var kind = TranslationBackend.openai
     let baseURL: String
+    var pricingURL: String?
     var id: String { name }
 
     static let all = [
         LLMPreset(name: "Ollama", kind: .ollama, baseURL: OllamaConfig.baseURL),
-        LLMPreset(name: "OpenAI", baseURL: "https://api.openai.com/v1"),
-        LLMPreset(name: "Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai"),
-        LLMPreset(name: "DeepSeek", baseURL: "https://api.deepseek.com"),
-        LLMPreset(name: "OpenRouter", baseURL: "https://openrouter.ai/api/v1"),
-        LLMPreset(name: "Z.ai", baseURL: "https://api.z.ai/api/paas/v4"),
-        LLMPreset(name: "Tuỳ chỉnh", baseURL: "")
+        LLMPreset(name: "OpenAI", baseURL: "https://api.openai.com/v1", pricingURL: "https://platform.openai.com/docs/pricing"),
+        LLMPreset(name: "Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", pricingURL: "https://ai.google.dev/gemini-api/docs/pricing"),
+        LLMPreset(name: "DeepSeek", baseURL: "https://api.deepseek.com", pricingURL: "https://api-docs.deepseek.com/quick_start/pricing"),
+        LLMPreset(name: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", pricingURL: "https://openrouter.ai/models"),
+        LLMPreset(name: "Z.ai", baseURL: "https://api.z.ai/api/paas/v4", pricingURL: "https://docs.z.ai/guides/overview/pricing"),
+        LLMPreset(name: "", baseURL: "")
     ]
 
+    var displayName: String { baseURL.isEmpty ? tr("Custom") : name }
+
+    static func matching(_ url: String) -> LLMPreset? {
+        let host = URL(string: url)?.host()
+        return all.first { $0.kind == .openai && host != nil && URL(string: $0.baseURL)?.host() == host }
+    }
+
     func newProfile() -> LLMProfile {
-        LLMProfile(id: UUID().uuidString, name: baseURL.isEmpty ? "" : name, kind: kind, baseURL: baseURL)
+        LLMProfile(id: UUID().uuidString, name: name, kind: kind, baseURL: baseURL)
     }
 }
 
@@ -61,13 +78,13 @@ enum Endpoint {
     static func url(_ base: String, path: String) throws -> URL {
         var base = base.trimmingCharacters(in: .whitespacesAndNewlines)
         while base.hasSuffix("/") { base.removeLast() }
-        guard !base.isEmpty else { throw TranslationError.notConfigured("Missing base URL. Add it in Settings → LLMs.") }
+        guard !base.isEmpty else { throw TranslationError.notConfigured(tr("Missing base URL. Add it in Settings → LLMs.")) }
         guard let url = URL(string: base + path), url.host() != nil, let scheme = url.scheme?.lowercased(),
               ["http", "https"].contains(scheme) else {
-            throw TranslationError.notConfigured("Invalid base URL. It should look like https://… or http://localhost:…")
+            throw TranslationError.notConfigured(tr("Invalid base URL. It should look like https://… or http://localhost:…"))
         }
         guard scheme == "https" || isLoopback(base) else {
-            throw TranslationError.notConfigured("Refusing to send your text over an insecure HTTP connection to another computer. Use https.")
+            throw TranslationError.notConfigured(tr("Refusing to send your text over an insecure HTTP connection to another computer. Use https."))
         }
         return url
     }
@@ -75,10 +92,10 @@ enum Endpoint {
     /// What went wrong, and what to do about it.
     static func message(status: Int, detail: String?) -> String {
         let hint = switch status {
-        case 401, 403: "The API key was rejected. Check it in Settings → LLMs."
-        case 404: "The model or base URL wasn't found. Check them in Settings → LLMs."
-        case 429: "Rate limit or quota reached. Wait a moment, then try again."
-        case 500...599: "The server has a problem. Try again later."
+        case 401, 403: tr("The API key was rejected. Check it in Settings → LLMs.")
+        case 404: tr("The model or base URL wasn't found. Check them in Settings → LLMs.")
+        case 429: tr("Rate limit or quota reached. Wait a moment, then try again.")
+        case 500...599: tr("The server has a problem. Try again later.")
         default: ""
         }
         let summary = hint.isEmpty ? "HTTP \(status)" : "\(hint) (HTTP \(status))"
@@ -89,13 +106,17 @@ enum Endpoint {
         if let error = error as? TranslationError { return error.errorDescription ?? "" }
         switch (error as? URLError)?.code {
         case .cannotConnectToHost, .cannotFindHost:
-            return "Can't reach \(url.host() ?? "the server")\(url.port.map { ":\($0)" } ?? ""). Check that it's running and the base URL is right."
+            return tr("Can't reach %@. Check that it's running and the base URL is right.", (url.host() ?? "?") + (url.port.map { ":\($0)" } ?? ""))
         case .networkConnectionLost: return interrupted
+        case .timedOut: return timedOut
+        case .notConnectedToInternet: return offline
         default: return error.localizedDescription
         }
     }
 
-    static let interrupted = "The connection ended before the translation was complete. Try again."
+    static var interrupted: String { tr("The connection ended before the translation was complete. Try again.") }
+    static var timedOut: String { tr("The server took too long to answer. Try again.") }
+    static var offline: String { tr("There is no internet connection.") }
 }
 
 @MainActor
@@ -138,9 +159,15 @@ final class LLMProfileStore: ObservableObject {
     static func provider(for profile: LLMProfile, key: String) -> TranslationProvider {
         switch profile.kind {
         case .apple: AppleTranslationProvider()
-        case .ollama: OllamaProvider(baseURL: profile.baseURL, model: profile.model, temperature: profile.temperature)
-        case .openai: OpenAIProvider(baseURL: profile.baseURL, apiKey: key, model: profile.model, temperature: profile.temperature)
+        case .ollama: OllamaProvider(baseURL: profile.baseURL, model: profile.model, temperature: profile.temperature,
+                                     onUsage: usageRecorder(for: profile))
+        case .openai: OpenAIProvider(baseURL: profile.baseURL, apiKey: key, model: profile.model, temperature: profile.temperature,
+                                     onUsage: usageRecorder(for: profile))
         }
+    }
+
+    private static func usageRecorder(for profile: LLMProfile) -> ((TokenUsage?) -> Void)? {
+        profile.isOnDevice ? nil : { UsageStore.shared.record($0, for: profile) }
     }
 
     /// Adds or updates. Returns false, changing nothing, if the Keychain refused the key.
@@ -148,6 +175,7 @@ final class LLMProfileStore: ObservableObject {
         guard keys.setKey(profile.kind == .openai ? key : "", for: profile.id) else { return false }
         if let index = profiles.firstIndex(where: { $0.id == profile.id }) { profiles[index] = profile } else { profiles.append(profile) }
         persist()
+        UsageStore.shared.updatePrices(from: profile)
         return true
     }
 
@@ -179,9 +207,7 @@ final class LLMProfileStore: ObservableObject {
         let baseURL = defaults.string(forKey: "openAIBaseURL"), model = defaults.string(forKey: "openAIModel")
         if backend == .openai || baseURL != nil || model != nil || keys.hasKey(for: legacyCloudID) {
             let url = baseURL ?? "https://api.openai.com/v1"
-            let host = URL(string: url)?.host()
-            let preset = LLMPreset.all.first { $0.kind == .openai && host != nil && URL(string: $0.baseURL)?.host() == host }
-            profiles.append(.init(id: legacyCloudID, name: preset?.name ?? host ?? "Cloud", kind: .openai, baseURL: url,
+            profiles.append(.init(id: legacyCloudID, name: LLMPreset.matching(url)?.name ?? URL(string: url)?.host() ?? "Cloud", kind: .openai, baseURL: url,
                                   model: model ?? "gpt-4o-mini"))
             if backend == .openai { defaultID = legacyCloudID }
         }

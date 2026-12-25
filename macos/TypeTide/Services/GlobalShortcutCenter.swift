@@ -41,7 +41,7 @@ struct KeyboardShortcutPreference: Codable, Equatable {
     }
 
     var displayString: String {
-        let keyName = KeyCodeMapper.string(for: keyCode) ?? "Unknown"
+        let keyName = KeyCodeMapper.string(for: keyCode) ?? tr("Unknown")
         return modifiers.displayString + keyName
     }
 }
@@ -55,11 +55,11 @@ enum ShortcutRegistrationStatus: Equatable {
 
     var message: String {
         switch self {
-        case .inactive: return "Blyp is off"
-        case .notConfigured: return "Not set"
-        case .registered: return "Registered"
-        case .duplicate: return "Must be different from the other shortcut"
-        case .unavailable: return "Unavailable or already used by another app"
+        case .inactive: return tr("Blyp is off")
+        case .notConfigured: return tr("Not set")
+        case .registered: return tr("Registered")
+        case .duplicate: return tr("Must be different from the other shortcut")
+        case .unavailable: return tr("Unavailable or already used by another app")
         }
     }
 

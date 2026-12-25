@@ -11,6 +11,10 @@ import SwiftUI
 
 struct SettingsView: View {
     @State private var selection: PreferencesSection = .general
+    /// The guide, opened again from General.
+    @State private var showsGuide = false
+    @State private var guidePage = 0
+    @AppStorage(AppLanguage.key) private var language = AppLanguage.vietnamese.rawValue
     @AppStorage(AppSettings.Keys.hasCompletedFirstLaunch) private var hasCompletedFirstLaunch = false
 
     var body: some View {
@@ -18,7 +22,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 List(PreferencesSection.allCases, selection: $selection) { section in
                     Label {
-                        Text(section.rawValue)
+                        Text(section.title)
                     } icon: {
                         IconBadge(symbol: section.icon, color: section.tint, size: 20)
                     }
@@ -28,23 +32,25 @@ struct SettingsView: View {
             }
             .frame(minWidth: 180, idealWidth: 190, maxWidth: 220)
 
-            if !hasCompletedFirstLaunch && selection == .general {
-                FirstLaunchView { section in
+            if (showsGuide || !hasCompletedFirstLaunch) && selection == .general {
+                FirstLaunchView(page: $guidePage) { section in
                     selection = section
                 } finish: {
                     hasCompletedFirstLaunch = true
-                    selection = .general
+                    showsGuide = false
                 }
             } else {
                 switch selection {
                 case .general:
-                    GeneralSettingsView()
+                    GeneralSettingsView { guidePage = 0; showsGuide = true }
                 case .behavior:
                     BehaviorSettingsView()
                 case .appearance:
                     AppearanceSettingsView()
                 case .llms:
                     LLMSettingsView()
+                case .usage:
+                    UsageSettingsView()
                 case .prompts:
                     PromptsSettingsView()
                 case .language:
@@ -60,7 +66,9 @@ struct SettingsView: View {
                 }
             }
         }
+        .id(language)   // every text is read again
         .frame(minWidth: 780, minHeight: 560)
+        .onChange(of: language) { _, _ in SettingsOpener.languageChanged() }
     }
 }
 

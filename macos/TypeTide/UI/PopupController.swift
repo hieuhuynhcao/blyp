@@ -69,7 +69,8 @@ final class PopupController: NSObject, NSWindowDelegate {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary]
+        panel.canHide = false   // still appears after ⌘H
         panel.contentMinSize = PopupLayout.minSize
         let host = PopupHostingView(rootView: TranslationPopupView(model: model))
         host.sizingOptions = []   // The controller owns the window size.

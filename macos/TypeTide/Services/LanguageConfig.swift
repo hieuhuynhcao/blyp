@@ -25,28 +25,30 @@ enum Language: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// 语言显示名称
-    var displayName: String {
+    /// The language's own name.
+    var shortName: String {
         switch self {
         case .english: return "English"
-        case .chinese: return "中文 (Chinese)"
-        case .hindi: return "हिन्दी (Hindi)"
-        case .spanish: return "Español (Spanish)"
-        case .french: return "Français (French)"
-        case .arabic: return "العربية (Arabic)"
-        case .bengali: return "বাংলা (Bengali)"
-        case .russian: return "Русский (Russian)"
-        case .portuguese: return "Português (Portuguese)"
-        case .indonesian: return "Bahasa Indonesia (Indonesian)"
-        case .vietnamese: return "Tiếng Việt (Vietnamese)"
+        case .chinese: return "中文"
+        case .hindi: return "हिन्दी"
+        case .spanish: return "Español"
+        case .french: return "Français"
+        case .arabic: return "العربية"
+        case .bengali: return "বাংলা"
+        case .russian: return "Русский"
+        case .portuguese: return "Português"
+        case .indonesian: return "Bahasa Indonesia"
+        case .vietnamese: return "Tiếng Việt"
         }
     }
 
-    /// 简短名（菜单/方向标签用）：取 displayName 中括号前的部分
-    var shortName: String {
-        displayName.components(separatedBy: " (").first ?? displayName
+    /// Its own name, followed by its name in the interface language.
+    var displayName: String {
+        let translated = tr(promptName)
+        return shortName.lowercased() == translated.lowercased() ? shortName : "\(shortName) (\(translated))"
     }
 
+    /// English, because the prompts are in English.
     var promptName: String {
         switch self {
         case .english: return "English"
@@ -145,7 +147,7 @@ enum TranslationDirection: String, CaseIterable, Identifiable {
     /// 依据当前配置的母语 / 外语生成可读标签
     func label(native: Language, foreign: Language) -> String {
         switch self {
-        case .auto: return "Auto · bidirectional"
+        case .auto: return tr("Auto · bidirectional")
         case .nativeToForeign: return "\(native.shortName) → \(foreign.shortName)"
         case .foreignToNative: return "\(foreign.shortName) → \(native.shortName)"
         }

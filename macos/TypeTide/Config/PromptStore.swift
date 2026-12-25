@@ -23,6 +23,15 @@ nonisolated struct PromptTemplate: Codable, Identifiable, Hashable, Sendable {
         addsNotes = try values.decodeIfPresent(Bool.self, forKey: .addsNotes) ?? (id == "learning")
     }
 
+    /// The originals have a name in both interface languages, until the user renames them.
+    var displayName: String {
+        switch self {
+        case _ where id == Self.general.id && name == Self.general.name: tr("General translation")
+        case _ where id == Self.learning.id && name == Self.learning.name: tr("Learn English")
+        default: name
+        }
+    }
+
     var isBuiltIn: Bool { Self.builtIns.contains { $0.id == id } }
 
     static let general = PromptTemplate(id: "general", name: "Dịch thông thường", instructions: """
@@ -81,7 +90,7 @@ final class PromptStore: ObservableObject {
 
     func duplicate(_ template: PromptTemplate) {
         guard let index = templates.firstIndex(where: { $0.id == template.id }) else { return }
-        templates.insert(.init(id: UUID().uuidString, name: "\(template.name) (copy)",
+        templates.insert(.init(id: UUID().uuidString, name: tr("%@ (copy)", template.displayName),
                                instructions: template.instructions, addsNotes: template.addsNotes), at: index + 1)
         persist()
     }

@@ -189,6 +189,12 @@ nonisolated private final class LocalServer: @unchecked Sendable {
 
 @MainActor
 final class LocalServerTests: XCTestCase {
+    override func invokeTest() {
+        AppLanguage.override = .english   // these check English messages
+        defer { AppLanguage.override = nil }
+        super.invokeTest()
+    }
+
     private var server: LocalServer?
     override func tearDown() async throws { server?.stop() }
 
@@ -277,6 +283,33 @@ final class LocalServerTests: XCTestCase {
         url = await start(try LocalServer(parts: [event("A", finish: "length"), "data: [DONE]\n\n"]))
         result = await run(openAI(url))
         XCTAssertTrue(result.error?.contains("length limit") == true)
+    }
+
+    func testUsageIsReportedAfterTheText() async throws {
+        let url = await start(try LocalServer(parts: [
+            event("Chào", finish: "stop"),
+            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3,\"total_tokens\":15}}\n\n",
+            "data: [DONE]\n\n"]))
+        var reported: [TokenUsage?] = []
+        let result = await run(OpenAIProvider(baseURL: url, apiKey: "", model: "m") { reported.append($0) })
+        XCTAssertNil(result.error)
+        XCTAssertEqual(reported, [.init(input: 12, output: 3)])
+        XCTAssertTrue(server?.requests.first?.contains("include_usage") == true)
+    }
+
+    func testUsageWithoutNumbersAndRefusedRequests() async throws {
+        var reported: [TokenUsage?] = []
+        var url = await start(try LocalServer(parts: [event("Một nửa")]))
+        _ = await run(OpenAIProvider(baseURL: url, apiKey: "", model: "m") { reported.append($0) })
+        XCTAssertEqual(reported, [nil], "a cut request still counts")
+        server?.stop()
+
+        reported = []
+        url = await start(try LocalServer(status: "400 Bad Request", parts: ["{\"error\":\"unknown field stream_options\"}"]))
+        let result = await run(OpenAIProvider(baseURL: url, apiKey: "", model: "m") { reported.append($0) })
+        XCTAssertTrue(result.error?.contains("HTTP 400") == true)
+        XCTAssertEqual(server?.requests.map { $0.contains("stream_options") }, [true, false], "tried again without the option")
+        XCTAssertTrue(reported.isEmpty)
     }
 
     func testOllamaStreams() async throws {

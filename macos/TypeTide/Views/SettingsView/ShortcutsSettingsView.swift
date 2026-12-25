@@ -21,22 +21,22 @@ struct ShortcutsSettingsView: View {
         Form {
             Section {
                 ShortcutRecorderRow(icon: "text.magnifyingglass", color: .blue,
-                                    title: "Translate selection", shortcut: $readShortcut,
+                                    title: tr("Translate selection"), shortcut: $readShortcut,
                                     status: readStatus) { new in
                     apply(new, forRead: true)
                 }
-                Picker("Translate shortcut action", selection: $readAction) {
+                Picker(tr("Translate shortcut action"), selection: $readAction) {
                     ForEach(ShortcutAction.allCases) { action in
                         Text(action.displayName).tag(action)
                     }
                 }
                 .onChange(of: readAction) { _, value in AppSettings.readShortcutAction = value }
                 ShortcutRecorderRow(icon: "arrow.left.arrow.right", color: .green,
-                                    title: "Rewrite & replace", shortcut: $rewriteShortcut,
+                                    title: tr("Rewrite & replace"), shortcut: $rewriteShortcut,
                                     status: rewriteStatus) { new in
                     apply(new, forRead: false)
                 }
-                Picker("Rewrite shortcut action", selection: $rewriteAction) {
+                Picker(tr("Rewrite shortcut action"), selection: $rewriteAction) {
                     ForEach(ShortcutAction.allCases) { action in
                         Text(action.displayName).tag(action)
                     }
@@ -46,27 +46,27 @@ struct ShortcutsSettingsView: View {
                     SettingsNote(text: validationMessage, symbol: "exclamationmark.triangle.fill", tint: .orange)
                 }
                 HStack {
-                    Button("Restore Defaults") { restoreDefaults() }
+                    Button(tr("Restore Defaults")) { restoreDefaults() }
                     Spacer()
                     Button {
                         verifyRegistration()
                     } label: {
-                        Label("Verify Shortcuts", systemImage: "checkmark.circle")
+                        Label(tr("Verify Shortcuts"), systemImage: "checkmark.circle")
                     }
                 }
             } header: {
                 SettingsSectionHeader(symbol: "keyboard.fill", color: .pink,
-                                      title: "Shortcuts", subtitle: "Global · work in any app")
+                                      title: tr("Shortcuts"), subtitle: tr("Global · work in any app"))
             }
         }
-        .settingsPage("Shortcuts")
+        .settingsPage(tr("Shortcuts"))
         .onAppear { verifyRegistration() }
     }
 
     private func apply(_ shortcut: KeyboardShortcutPreference?, forRead: Bool) {
         let other = forRead ? rewriteShortcut : readShortcut
         guard shortcut == nil || other == nil || shortcut != other else {
-            validationMessage = "Translate and rewrite must use different shortcuts. The previous shortcut was kept."
+            validationMessage = tr("Translate and rewrite must use different shortcuts. The previous shortcut was kept.")
             if forRead { readShortcut = AppSettings.readShortcut }
             else { rewriteShortcut = AppSettings.rewriteShortcut }
             return
@@ -79,16 +79,18 @@ struct ShortcutsSettingsView: View {
         verifyRegistration()
     }
 
+    private static var noneSet: String { tr("Set at least one shortcut so Blyp can be triggered from the keyboard.") }
+    private static var notRegistered: String { tr("One or more shortcuts could not be registered. Choose a different combination.") }
+
     private func verifyRegistration() {
         TriggerController.shared.applyEnabledState()
         readStatus = TriggerController.shared.readShortcutStatus
         rewriteStatus = TriggerController.shared.rewriteShortcutStatus
         if readShortcut == nil && rewriteShortcut == nil {
-            validationMessage = "Set at least one shortcut so Blyp can be triggered from the keyboard."
+            validationMessage = Self.noneSet
         } else if !TriggerController.shared.shortcutsReady {
-            validationMessage = "One or more shortcuts could not be registered. Choose a different combination."
-        } else if validationMessage?.contains("could not be registered") == true
-                    || validationMessage?.contains("at least one shortcut") == true {
+            validationMessage = Self.notRegistered
+        } else if [Self.noneSet, Self.notRegistered].contains(validationMessage) {
             validationMessage = nil
         }
     }
@@ -106,7 +108,7 @@ struct ShortcutsSettingsView: View {
         let commandOnly = shortcut.modifiers == [.command]
         let key = KeyCodeMapper.string(for: shortcut.keyCode)
         if commandOnly, ["C", "V", "X", "A", "Z", "Q", "W"].contains(key ?? "") {
-            return "This combination is commonly used by macOS and may interfere with normal editing."
+            return tr("This combination is commonly used by macOS and may interfere with normal editing.")
         }
         return nil
     }
@@ -132,9 +134,9 @@ private struct ShortcutRecorderRow: View {
             } label: {
                 Group {
                     if isRecording {
-                        Text("Press keys…").foregroundStyle(.secondary)
+                        Text(tr("Press keys…")).foregroundStyle(.secondary)
                     } else {
-                        Text(shortcut?.displayString ?? "Not set")
+                        Text(shortcut?.displayString ?? tr("Not set"))
                             .font(.system(.body, design: .monospaced))
                             .foregroundStyle(shortcut == nil ? Color.gray : Color.primary)
                     }
@@ -142,7 +144,7 @@ private struct ShortcutRecorderRow: View {
                 .frame(minWidth: 90)
             }
             .buttonStyle(.bordered)
-            .accessibilityLabel(shortcut == nil ? "Set \(title) shortcut" : "Change \(title) shortcut")
+            .accessibilityLabel(shortcut == nil ? tr("Set %@ shortcut", title) : tr("Change %@ shortcut", title))
             if shortcut != nil {
                 Button {
                     clear()
@@ -151,8 +153,8 @@ private struct ShortcutRecorderRow: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                .help("Clear shortcut")
-                .accessibilityLabel("Clear \(title) shortcut")
+                .help(tr("Clear shortcut"))
+                .accessibilityLabel(tr("Clear %@ shortcut", title))
             }
             Image(systemName: statusIcon)
                 .foregroundStyle(statusColor)

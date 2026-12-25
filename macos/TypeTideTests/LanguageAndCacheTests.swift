@@ -2,6 +2,12 @@ import XCTest
 @testable import TypeTide
 
 final class LanguageAndCacheTests: XCTestCase {
+    override func invokeTest() {
+        AppLanguage.override = .english   // these check English messages
+        defer { AppLanguage.override = nil }
+        super.invokeTest()
+    }
+
     func testVietnameseCanBeSelectedAndDetected() throws {
         let vietnamese = try XCTUnwrap(Language(rawValue: "vi"))
         XCTAssertTrue(Language.allCases.contains(vietnamese))

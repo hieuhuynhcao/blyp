@@ -126,16 +126,16 @@ struct TranslationPopupView: View {
                 ProgressView()
                     .controlSize(.mini)
                     .padding(.leading, 4)
-                    .accessibilityLabel("Translating")
+                    .accessibilityLabel(tr("Translating"))
             }
             Spacer(minLength: 0)
             iconButton(model.isPinned ? "pin.fill" : "pin",
-                       label: model.isPinned ? "Unpin" : "Pin",
-                       help: model.isPinned ? "Unpin: clicking elsewhere closes this window"
-                                            : "Pin: keep open when clicking elsewhere",
+                       label: model.isPinned ? tr("Unpin") : tr("Pin"),
+                       help: model.isPinned ? tr("Unpin: clicking elsewhere closes this window")
+                                            : tr("Pin: keep open when clicking elsewhere"),
                        tint: model.isPinned ? Theme.accent : nil) { model.isPinned.toggle() }
             moreMenu
-            iconButton("xmark", label: "Close translation", help: "Close (Esc)") {
+            iconButton("xmark", label: tr("Close translation"), help: tr("Close (Esc)")) {
                 PopupController.shared.close()
             }
         }
@@ -175,8 +175,8 @@ struct TranslationPopupView: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Translate into another language")
-        .accessibilityLabel("Target language")
+        .help(tr("Translate into another language"))
+        .accessibilityLabel(tr("Target language"))
         .accessibilityValue(model.targetLanguage.shortName)
     }
 
@@ -192,15 +192,15 @@ struct TranslationPopupView: View {
                         model.onPromptChange?(template)
                     } label: {
                         if template.id == model.prompt.id {
-                            Label(template.name, systemImage: "checkmark")
+                            Label(template.displayName, systemImage: "checkmark")
                         } else {
-                            Text(template.name)
+                            Text(template.displayName)
                         }
                     }
                 }
             } label: {
                 HStack(spacing: 3) {
-                    Text(model.prompt.name).font(.system(size: 12)).lineLimit(1)
+                    Text(model.prompt.displayName).font(.system(size: 12)).lineLimit(1)
                     Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
                 }
                 .padding(.horizontal, 6)
@@ -210,27 +210,27 @@ struct TranslationPopupView: View {
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
-            .help("Translate again with another prompt")
-            .accessibilityLabel("Prompt")
-            .accessibilityValue(model.prompt.name)
+            .help(tr("Translate again with another prompt"))
+            .accessibilityLabel(tr("Prompt"))
+            .accessibilityValue(model.prompt.displayName)
         } else {
-            Text("No prompt")
+            Text(tr("No prompt"))
                 .font(.system(size: 12))
                 .lineLimit(1)
                 .padding(.horizontal, 6)
-                .help("Apple Translation isn't an LLM, so prompts don't apply. Choose another LLM below to use them.")
+                .help(tr("Apple Translation isn't an LLM, so prompts don't apply. Choose another LLM below to use them."))
         }
     }
 
     private var moreMenu: some View {
         Menu {
-            Button("Copy as Plain Text") { model.onCopy?(true) }
+            Button(tr("Copy as Plain Text")) { model.onCopy?(true) }
                 .disabled(model.phase != .complete)
             Divider()
-            Button("Automatic Size") { PopupController.shared.useAutomaticSize() }
+            Button(tr("Automatic Size")) { PopupController.shared.useAutomaticSize() }
                 .disabled(AppSettings.popupSize == nil)
             Divider()
-            Button("Settings…") { SettingsOpener.open() }
+            Button(tr("Settings…")) { SettingsOpener.open() }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 12, weight: .medium))
@@ -241,8 +241,8 @@ struct TranslationPopupView: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("More")
-        .accessibilityLabel("More options")
+        .help(tr("More"))
+        .accessibilityLabel(tr("More options"))
     }
 
     private func iconButton(_ symbol: String, label: String, help: String, tint: Color? = nil,
@@ -282,7 +282,7 @@ struct TranslationPopupView: View {
                     TranslationTextView(text: waiting ? .init(string: model.original) : model.result,
                                         fontSize: fontSize,
                                         color: waiting ? Theme.Popup.secondaryText : Theme.Popup.text,
-                                        label: waiting ? "Original text, translating" : "Translation")
+                                        label: waiting ? tr("Original text, translating") : tr("Translation"))
                 }
             }
         }
@@ -310,7 +310,7 @@ struct TranslationPopupView: View {
                 .foregroundStyle(Color(nsColor: Theme.Popup.text))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Retry") { model.onRetry?() }
+            Button(tr("Retry")) { model.onRetry?() }
                 .buttonStyle(PopupCapsuleButtonStyle(isProminent: true))
                 .font(.system(size: 11))
         }
@@ -338,7 +338,7 @@ struct TranslationPopupView: View {
                         }
                     }
                     Divider()
-                    Button("Manage LLMs…") { SettingsOpener.open() }
+                    Button(tr("Manage LLMs…")) { SettingsOpener.open() }
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: model.profile.isOnDevice ? "laptopcomputer" : "cloud")
@@ -355,8 +355,8 @@ struct TranslationPopupView: View {
                 .menuStyle(.button)
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
-                .help(model.profile.isOnDevice ? "Translated on this Mac. Click to use another LLM."
-                                               : "The text is sent to \(URL(string: model.profile.baseURL)?.host() ?? "a cloud service"). Click to use another LLM.")
+                .help(model.profile.isOnDevice ? tr("Translated on this Mac. Click to use another LLM.")
+                                               : tr("The text is sent to %@. Click to use another LLM.", URL(string: model.profile.baseURL)?.host() ?? "cloud"))
                 .accessibilityLabel("LLM")
                 .accessibilityValue(model.profile.label)
             }
@@ -370,12 +370,12 @@ struct TranslationPopupView: View {
 
     private var footer: some View {
         HStack(spacing: 2) {
-            iconButton("textformat.size.smaller", label: "Smaller text", help: "Smaller text") { changeFont(by: -1) }
+            iconButton("textformat.size.smaller", label: tr("Smaller text"), help: tr("Smaller text")) { changeFont(by: -1) }
                 .disabled(fontSize <= Theme.Popup.fontSizes.lowerBound)
-            iconButton("textformat.size.larger", label: "Larger text", help: "Larger text") { changeFont(by: 1) }
+            iconButton("textformat.size.larger", label: tr("Larger text"), help: tr("Larger text")) { changeFont(by: 1) }
                 .disabled(fontSize >= Theme.Popup.fontSizes.upperBound)
             if model.errorText == nil, model.onRetry != nil {
-                iconButton("arrow.clockwise", label: "Translate again", help: "Translate again, ignoring the saved result") {
+                iconButton("arrow.clockwise", label: tr("Translate again"), help: tr("Translate again, ignoring the saved result")) {
                     model.onRetry?()
                 }
                 .disabled(model.isTranslating)
@@ -383,7 +383,7 @@ struct TranslationPopupView: View {
             Spacer(minLength: 4)
             if model.errorText != nil {
                 if model.onRetry != nil {
-                    Button { model.onRetry?() } label: { Label("Retry", systemImage: "arrow.clockwise") }
+                    Button { model.onRetry?() } label: { Label(tr("Retry"), systemImage: "arrow.clockwise") }
                         .buttonStyle(PopupCapsuleButtonStyle(isProminent: true))
                 }
             } else {
@@ -396,17 +396,17 @@ struct TranslationPopupView: View {
                             copied = false
                         }
                     } label: {
-                        Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        Label(copied ? tr("Copied") : tr("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
                     }
                     .buttonStyle(PopupCapsuleButtonStyle(isProminent: false))
-                    .accessibilityHint("Copies the complete translation to the clipboard")
+                    .accessibilityHint(tr("Copies the complete translation to the clipboard"))
 
                     if model.onReplace != nil {
                         Button { model.onReplace?() } label: {
-                            Label("Replace", systemImage: "arrow.left.arrow.right")
+                            Label(tr("Replace"), systemImage: "arrow.left.arrow.right")
                         }
                         .buttonStyle(PopupCapsuleButtonStyle(isProminent: true))
-                        .accessibilityHint("Replaces the selected text with the translation")
+                        .accessibilityHint(tr("Replaces the selected text with the translation"))
                     }
                 }
                 // Copying or pasting half a translation is never useful.

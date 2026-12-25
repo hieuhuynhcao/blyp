@@ -13,6 +13,12 @@ private struct EmptyTranslationProvider: TranslationProvider {
 
 @MainActor
 final class TranslationServiceEmptyResponseTests: XCTestCase {
+    override func invokeTest() {
+        AppLanguage.override = .english   // these check English messages
+        defer { AppLanguage.override = nil }
+        super.invokeTest()
+    }
+
     override func tearDown() {
         TranslationService.shared.providerOverride = nil
         super.tearDown()

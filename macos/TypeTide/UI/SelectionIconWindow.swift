@@ -50,7 +50,8 @@ final class SelectionIconWindow {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary]
+        panel.canHide = false   // still appears after ⌘H
         panel.contentView = PopupSurface.wrap(NSHostingView(rootView: SelectionIconView { [frame] in
             onTap(frame)
             Task { @MainActor in SelectionIconWindow.shared.hide() }
@@ -97,8 +98,8 @@ private struct SelectionIconView: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Translate selection")
-        .accessibilityLabel("Translate selected text")
-        .accessibilityHint("Opens the Blyp translation popup")
+        .help(tr("Translate selection"))
+        .accessibilityLabel(tr("Translate selected text"))
+        .accessibilityHint(tr("Opens the Blyp translation popup"))
     }
 }

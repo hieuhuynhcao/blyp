@@ -27,27 +27,27 @@ struct SkipAppsSettingsView: View {
         Form {
             Section {
                 HStack {
-                    TextField("App name, for example Terminal or Xcode", text: $newAppName)
+                    TextField(tr("App name, for example Terminal or Xcode"), text: $newAppName)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit(addApp)
 
                     Button(action: addApp) {
-                        Label("Add", systemImage: "plus")
+                        Label(tr("Add"), systemImage: "plus")
                     }
                     .disabled(newAppName.trimmingCharacters(in: .whitespaces).isEmpty)
                     .buttonStyle(.borderedProminent)
                 }
-                SettingsNote(text: "Use the application name shown in the menu bar. Blyp will ignore selections in matching apps.")
+                SettingsNote(text: tr("Use the application name shown in the menu bar. Blyp will ignore selections in matching apps."))
             } header: {
                 SettingsSectionHeader(symbol: "plus.app.fill", color: .red,
-                                      title: "Add an app", subtitle: "Disable Blyp in sensitive or incompatible apps")
+                                      title: tr("Add an app"), subtitle: tr("Disable Blyp in sensitive or incompatible apps"))
             }
 
             Section {
                 if appSkipList.isEmpty {
                     SettingsEmptyState(
-                        title: "Monitoring all apps",
-                        message: "No exclusions are configured. Blyp is active wherever selection capture is supported.",
+                        title: tr("Monitoring all apps"),
+                        message: tr("No exclusions are configured. Blyp is active wherever selection capture is supported."),
                         symbol: "checkmark.shield.fill",
                         tint: Theme.success
                     )
@@ -57,20 +57,20 @@ struct SkipAppsSettingsView: View {
                             Label(app, systemImage: "app.fill")
                             Spacer()
                             Button(role: .destructive, action: { removeApp(app) }) {
-                                Label("Remove", systemImage: "trash")
+                                Label(tr("Remove"), systemImage: "trash")
                                     .labelStyle(.iconOnly)
                             }
                             .buttonStyle(.plain)
-                            .help("Remove \(app)")
+                            .help(tr("Remove %@", "\(app)"))
                         }
                     }
                 }
             } header: {
                 SettingsSectionHeader(symbol: "nosign", color: .red,
-                                      title: "Excluded apps", subtitle: "\(appSkipList.count) configured")
+                                      title: tr("Excluded apps"), subtitle: tr("%@ configured", "\(appSkipList.count)"))
             }
         }
-        .settingsPage("Skip Apps")
+        .settingsPage(tr("Skip Apps"))
     }
 
     private func addApp() {

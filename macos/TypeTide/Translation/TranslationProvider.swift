@@ -13,13 +13,13 @@ enum TranslationError: LocalizedError {
     case empty
     case incomplete
 
-    static let incompleteMessage = "This may be an answer or only part of the text, not a full translation. Try again, or use another prompt or model."
+    static var incompleteMessage: String { tr("This may be an answer or only part of the text, not a full translation. Try again, or use another prompt or model.") }
 
     var errorDescription: String? {
         switch self {
         case .notConfigured(let m): return m
         case .network(let m): return m
-        case .empty: return "Empty translation"
+        case .empty: return tr("Empty translation")
         case .incomplete: return Self.incompleteMessage
         }
     }
@@ -30,6 +30,9 @@ enum TranslationError: LocalizedError {
         case .empty: return "emptyResponse"
         case .incomplete: return "incomplete"
         case .network(let message):
+            // Blyp's own messages follow the interface language.
+            if message == Endpoint.timedOut { return "timeout" }
+            if [Endpoint.offline, Endpoint.interrupted].contains(message) { return "connectivity" }
             let lower = message.lowercased()
             if lower.contains("timed out") || lower.contains("timeout") { return "timeout" }
             if lower.contains("http 401") || lower.contains("http 403") || lower.contains("unauthorized") {

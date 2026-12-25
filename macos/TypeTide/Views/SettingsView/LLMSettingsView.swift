@@ -9,14 +9,14 @@ struct LLMSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Default LLM", selection: $store.defaultID) {
+                Picker(tr("Default LLM"), selection: $store.defaultID) {
                     ForEach(store.profiles) { Text($0.label).tag($0.id) }
                 }
-                SettingsNote(text: "Used for every new translation, and for Rewrite. You can switch for one translation in the popup. If an LLM fails, Blyp shows the error; it never switches to another one by itself.")
+                SettingsNote(text: tr("Used for every new translation, and for Rewrite. You can switch for one translation in the popup. If an LLM fails, Blyp shows the error; it never switches to another one by itself."))
                 ConnectionTest { TranslationService.shared.provider() }
                     .id(store.defaultProfile)
             } header: {
-                SettingsSectionHeader(symbol: "star.fill", color: .teal, title: "Default")
+                SettingsSectionHeader(symbol: "star.fill", color: .teal, title: tr("Default"))
             }
 
             Section {
@@ -32,46 +32,47 @@ struct LLMSettingsView: View {
                         }
                         Spacer()
                         if profile.kind != .apple {
-                            rowButton("Edit", "pencil", profile) { editing = profile }
-                            rowButton("Delete", "trash", profile) { deleting = profile }
+                            rowButton(tr("Edit"), "pencil", profile) { editing = profile }
+                            rowButton(tr("Delete"), "trash", profile) { deleting = profile }
                         }
                     }
                 }
-                Menu("Add LLM") {
+                Menu(tr("Add LLM")) {
                     ForEach(LLMPreset.all) { preset in
-                        Button(preset.name) { editing = preset.newProfile() }
+                        Button(preset.displayName) { editing = preset.newProfile() }
                     }
                 }
                 .fixedSize()
                 SettingsNote(
-                    text: "“Cloud” means the text you translate is sent to that service. Avoid it for passwords, private messages or other sensitive text.",
+                    text: tr("“Cloud” means the text you translate is sent to that service. Avoid it for passwords, private messages or other sensitive text."),
                     symbol: "exclamationmark.shield.fill", tint: .orange
                 )
             } header: {
-                SettingsSectionHeader(symbol: "server.rack", color: .teal, title: "LLMs")
+                SettingsSectionHeader(symbol: "server.rack", color: .teal, title: tr("LLMs"))
             }
 
             Section { AppleTranslationSettingsView() } header: {
-                SettingsSectionHeader(symbol: "cpu", color: .green, title: "Apple Translation", subtitle: "Runs privately on this Mac")
+                SettingsSectionHeader(symbol: "cpu", color: .green, title: tr("Apple Translation"), subtitle: tr("Runs privately on this Mac"))
             }
         }
-        .settingsPage("LLMs")
+        .settingsPage(tr("LLMs"))
         .sheet(item: $editing) { profile in
             LLMEditor(profile: profile, key: store.key(for: profile))
         }
-        .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: .init(
+        .confirmationDialog(tr("Delete “%@”?", "\(deleting?.name ?? "")"), isPresented: .init(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } }
         ), presenting: deleting) { profile in
-            Button("Delete", role: .destructive) { keychainFailed = !store.delete(profile) }
+            Button(tr("Delete"), role: .destructive) { keychainFailed = !store.delete(profile) }
+            Button(tr("Cancel"), role: .cancel) {}
         } message: { _ in
-            Text("Its API key is removed from the Keychain too.")
+            Text(tr("Its API key is removed from the Keychain too."))
         }
-        .alert("The Keychain refused to delete the API key, so nothing was deleted.", isPresented: $keychainFailed) {}
+        .alert(tr("The Keychain refused to delete the API key, so nothing was deleted."), isPresented: $keychainFailed) { Button("OK") {} }
     }
 
     private func detail(_ profile: LLMProfile) -> String {
-        guard profile.kind != .apple else { return "Built into macOS, not an LLM" }
-        let model = profile.model.isEmpty ? "No model" : profile.model
+        guard profile.kind != .apple else { return tr("Built into macOS, not an LLM") }
+        let model = profile.model.isEmpty ? tr("No model") : profile.model
         return "\(model) — \(URL(string: profile.baseURL)?.host() ?? profile.baseURL)"
     }
 
@@ -83,7 +84,7 @@ struct LLMSettingsView: View {
     }
 }
 
-private struct LLMEditor: View {
+struct LLMEditor: View {
     @State var profile: LLMProfile
     @State var key: String
     @State private var models: [String] = []
@@ -102,31 +103,39 @@ private struct LLMEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                TextField("Name", text: $profile.name)
-                Picker("Type", selection: $profile.kind) {
+                TextField(tr("Name"), text: $profile.name)
+                Picker(tr("Type"), selection: $profile.kind) {
                     Text(TranslationBackend.ollama.displayName).tag(TranslationBackend.ollama)
                     Text(TranslationBackend.openai.displayName).tag(TranslationBackend.openai)
                 }
                 TextField("Base URL", text: $profile.baseURL, prompt: Text(verbatim: "https://…/v1"))
                 if !profile.baseURL.isEmpty, let urlProblem { SettingsNote(text: urlProblem, tint: .orange) }
                 if profile.kind == .openai {
-                    SecureField("API key", text: $key)
-                    SettingsNote(text: Endpoint.isLoopback(profile.baseURL) ? "Optional for a server on this Mac. Stored in the Keychain."
-                                                                            : "Stored in the Keychain.")
+                    SecureField(tr("API key"), text: $key)
+                    SettingsNote(text: Endpoint.isLoopback(profile.baseURL) ? tr("Optional for a server on this Mac. Stored in the Keychain.")
+                                                                            : tr("Stored in the Keychain."))
                 }
-                TextField("Model", text: $profile.model, prompt: Text("Name as the service writes it"))
+                TextField(tr("Model"), text: $profile.model, prompt: Text(tr("Name as the service writes it")))
                 if profile.kind == .ollama { ollamaModels }
 
-                Toggle("Set temperature", isOn: .init(
+                Toggle(tr("Set temperature"), isOn: .init(
                     get: { profile.temperature != nil }, set: { profile.temperature = $0 ? 0.3 : nil }))
                 if let temperature = profile.temperature {
                     HStack {
                         Slider(value: .init(get: { temperature }, set: { profile.temperature = ($0 * 10).rounded() / 10 }), in: 0...1)
-                            .accessibilityLabel("Temperature")
+                            .accessibilityLabel(tr("Temperature"))
                         Text(temperature, format: .number.precision(.fractionLength(1))).monospacedDigit()
                     }
                 }
-                SettingsNote(text: "Lower is more literal and consistent. Turn it off if the model reports that temperature isn’t supported.")
+                SettingsNote(text: tr("Lower is more literal and consistent. Turn it off if the model reports that temperature isn’t supported."))
+                if !profile.isOnDevice {
+                    PriceField(title: tr("Price of sent tokens"), value: $profile.inputPrice)
+                    PriceField(title: tr("Price of received tokens"), value: $profile.outputPrice)
+                    SettingsNote(text: tr("Optional: USD per 1 million tokens, to estimate the cost in Usage. OpenRouter reports its cost by itself."))
+                    if let url = LLMPreset.matching(profile.baseURL)?.pricingURL.flatMap(URL.init(string:)) {
+                        Link(tr("See the prices of %@", LLMPreset.matching(profile.baseURL)?.name ?? ""), destination: url)
+                    }
+                }
                 ConnectionTest { LLMProfileStore.provider(for: trimmed, key: trimmedKey) }
                     .id(profile)
                     .disabled(!isValid)
@@ -136,8 +145,8 @@ private struct LLMEditor: View {
                 Label(profile.place, systemImage: profile.isOnDevice ? "laptopcomputer" : "cloud")
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") {
+                Button(tr("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Save")) {
                     if LLMProfileStore.shared.save(trimmed, key: trimmedKey) { dismiss() } else { keychainFailed = true }
                 }
                 .keyboardShortcut(.defaultAction)
@@ -145,8 +154,8 @@ private struct LLMEditor: View {
             }
             .padding(16)
         }
-        .frame(width: 520, height: 560)
-        .alert("The Keychain refused the API key, so nothing was saved.", isPresented: $keychainFailed) {}
+        .frame(width: 520, height: 620)
+        .alert(tr("The Keychain refused the API key, so nothing was saved."), isPresented: $keychainFailed) { Button("OK") {} }
         .task(id: profile.kind) { if profile.kind == .ollama { await loadModels() } }
     }
 
@@ -163,18 +172,18 @@ private struct LLMEditor: View {
     private var ollamaModels: some View {
         HStack {
             if models.isEmpty {
-                SettingsNote(text: isLoadingModels ? "Checking Ollama…" : "Ollama isn’t responding, or has no translation model. Start it or run `ollama pull <model>`, then refresh.")
+                SettingsNote(text: isLoadingModels ? tr("Checking Ollama…") : tr("Ollama isn’t responding, or has no translation model. Start it or run `ollama pull <model>`, then refresh."))
             } else {
                 let recommended = OllamaModelResolver.recommendation(from: models)?.model
-                Menu("Installed models") {
+                Menu(tr("Installed models")) {
                     ForEach(models, id: \.self) { model in
-                        Button(model == recommended ? "\(model) · Recommended for this Mac" : model) { profile.model = model }
+                        Button(model == recommended ? tr("%@ · Recommended for this Mac", model) : model) { profile.model = model }
                     }
                 }
                 .fixedSize()
             }
             Spacer()
-            Button("Refresh") { Task { await loadModels() } }.disabled(isLoadingModels)
+            Button(tr("Refresh")) { Task { await loadModels() } }.disabled(isLoadingModels)
         }
     }
 
@@ -188,6 +197,25 @@ private struct LLMEditor: View {
     }
 }
 
+/// Reads every keystroke: a number field would drop the price if Save is clicked while it has the focus.
+private struct PriceField: View {
+    let title: String
+    @Binding var value: Double?
+    @State private var text: String
+
+    init(title: String, value: Binding<Double?>) {
+        self.title = title
+        _value = value
+        _text = State(initialValue: value.wrappedValue?.formatted(.number.precision(.fractionLength(0...6)).grouping(.never)) ?? "")
+    }
+
+    var body: some View {
+        TextField(title, text: $text, prompt: Text(verbatim: "USD"))
+            .foregroundStyle(text.isEmpty || value != nil ? Color.primary : .red)
+            .onChange(of: text) { _, text in value = LLMProfile.price(text) }
+    }
+}
+
 /// Translates one fixed sentence; never the clipboard or a selection.
 private struct ConnectionTest: View {
     let provider: () -> TranslationProvider
@@ -196,7 +224,7 @@ private struct ConnectionTest: View {
 
     var body: some View {
         HStack {
-            Button(isTesting ? "Testing…" : "Test Connection") {
+            Button(isTesting ? tr("Testing…") : tr("Test Connection")) {
                 Task {
                     isTesting = true
                     result = await BackendHealthChecker.check(provider())
@@ -206,7 +234,7 @@ private struct ConnectionTest: View {
             .disabled(isTesting)
             Spacer()
             if let result {
-                StatusPill(text: result.isSuccess ? "Ready · \(result.totalMilliseconds) ms" : "Needs attention",
+                StatusPill(text: result.isSuccess ? tr("Ready · %@ ms", "\(result.totalMilliseconds)") : tr("Needs attention"),
                            style: result.isSuccess ? .success : .warning)
             }
         }

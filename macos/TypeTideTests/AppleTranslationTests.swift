@@ -2,6 +2,12 @@ import XCTest
 @testable import TypeTide
 
 final class AppleTranslationTests: XCTestCase {
+    override func invokeTest() {
+        AppLanguage.override = .english   // these check English messages
+        defer { AppLanguage.override = nil }
+        super.invokeTest()
+    }
+
     func testMissingPackAndUnsupportedPairAreExplained() throws {
         XCTAssertNil(AppleTranslation.problem(.installed, from: .english, to: .vietnamese))
         let missing = try XCTUnwrap(AppleTranslation.problem(.supported, from: .english, to: .vietnamese))

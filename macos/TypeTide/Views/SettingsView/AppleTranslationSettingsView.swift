@@ -16,26 +16,26 @@ struct AppleTranslationSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            LabeledContent("Languages", value: "\(foreign.shortName) ↔ \(native.shortName)")
+            LabeledContent(tr("Languages"), value: "\(foreign.shortName) ↔ \(native.shortName)")
             if native == foreign {
-                SettingsNote(text: "Choose two different languages in Language settings.", tint: .orange)
+                SettingsNote(text: tr("Choose two different languages in Language settings."), tint: .orange)
             } else if status == .installed {
-                Label("Ready for offline translation", systemImage: "checkmark.circle.fill")
+                Label(tr("Ready for offline translation"), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
             } else if status == .supported {
                 HStack {
-                    Button(isDownloading ? "Downloading…" : "Download Languages…") { download() }
+                    Button(isDownloading ? tr("Downloading…") : tr("Download Languages…")) { download() }
                         .buttonStyle(.borderedProminent)
                         .disabled(isDownloading)
                     if isDownloading { ProgressView().controlSize(.small) }
                 }
-                SettingsNote(text: "macOS asks for confirmation, then downloads the language pack once. It is shared with the system Translate app.")
+                SettingsNote(text: tr("macOS asks for confirmation, then downloads the language pack once. It is shared with the system Translate app."))
             } else if status != nil {
-                SettingsNote(text: "Apple Translation doesn't support this pair. Use Ollama or an API backend.", tint: .orange)
+                SettingsNote(text: tr("Apple Translation doesn't support this pair. Use Ollama or an API backend."), tint: .orange)
             }
             if let error { SettingsNote(text: error, tint: .orange) }
-            SettingsNote(text: "Translated on this Mac by macOS. No account or model needed.", symbol: "hand.raised.fill", tint: .green)
-            SettingsNote(text: "Apple Translation isn't an LLM: it doesn't use prompts and supports the Faithful style only.")
+            SettingsNote(text: tr("Translated on this Mac by macOS. No account or model needed."), symbol: "hand.raised.fill", tint: .green)
+            SettingsNote(text: tr("Apple Translation isn't an LLM: it doesn't use prompts and supports the Faithful style only."))
         }
         .task(id: nativeRaw + foreignRaw) { await refresh() }
         .translationTask(configuration) { session in
