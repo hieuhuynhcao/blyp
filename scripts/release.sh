@@ -17,7 +17,7 @@ PBX=$PROJECT/project.pbxproj
 
 die() { echo "error: $*" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || die "commit your changes first"
-CERT=$(tr -d '[:space:]' < scripts/release-certificate.sha1 2>/dev/null | tr a-f A-F) || true
+CERT=$(cat scripts/release-certificate.sha1 2>/dev/null | tr -d '[:space:]' | tr a-f A-F) || true
 [[ $CERT =~ ^[0-9A-F]{40}$ ]] || die "scripts/release-certificate.sha1 is missing; see docs/signing.md"
 security find-identity -p codesigning | grep -F "$CERT" >/dev/null || die "the Blyp Release certificate isn't in the keychain; see docs/signing.md"
 
