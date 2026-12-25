@@ -383,7 +383,15 @@ enum PopupSurface {
         // A light tint keeps header and footer symbols legible over bright or busy windows.
         glass.tintColor = Theme.Popup.sheet.withAlphaComponent(0.35)
         glass.contentView = content
-        return glass
+        // Glass draws its own shadow, which the window would cut off as a square behind each corner.
+        let clip = NSView(frame: glass.frame)
+        clip.wantsLayer = true
+        clip.layer?.cornerRadius = cornerRadius
+        clip.layer?.cornerCurve = .continuous
+        clip.layer?.masksToBounds = true
+        glass.autoresizingMask = [.width, .height]
+        clip.addSubview(glass)
+        return clip
     }
 }
 

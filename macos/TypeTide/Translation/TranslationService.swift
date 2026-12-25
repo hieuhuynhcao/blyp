@@ -38,6 +38,8 @@ final class TranslationService {
     func stream(text: String, document: RichDocument? = nil, from: Language?, to: Language, style: RewriteStyle = .faithful,
                 prompt: PromptTemplate = .general, useCache: Bool = true) -> AsyncThrowingStream<TranslationEvent, Error> {
         let provider = currentProvider()
+        // Mixed text can be detected as the target language; "from Vietnamese into Vietnamese" would confuse a model.
+        let from = from == to ? nil : from
         let prepared = document.map(PreparedText.init(document:))
             ?? (AppSettings.keepsFormatting ? PreparedText(text: text) : nil)
         let cacheKey = TranslationCache.shared.key(backend: provider.cacheIdentity,

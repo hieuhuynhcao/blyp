@@ -43,6 +43,8 @@ private final class ScriptedProvider: TranslationProvider {
     }
 }
 
+private let glossary = PromptTemplate(id: "glossary", name: "Glossary", instructions: "Keep DirectQuery, Import, Dual.")
+
 final class PromptConstructionTests: XCTestCase {
     func testVariablesAreReplacedAndFixedRulesAlwaysAdded() {
         let custom = PromptTemplate(id: "x", name: "x", instructions: "From {{source_lang}} to {{target_lang}}, like a pirate. {{unknown}}")
@@ -226,9 +228,9 @@ final class AnswerProtectionTests: XCTestCase {
     func testChangingThePromptTranslatesAgainWithIt() async throws {
         let provider = ScriptedProvider(examInVietnamese)
         let model = try await popup(provider)
-        model.onPromptChange?(.technical)
+        model.onPromptChange?(glossary)
         try await wait(model)
-        XCTAssertEqual(provider.requests.last?.prompt, .technical)
+        XCTAssertEqual(provider.requests.last?.prompt, glossary)
         XCTAssertEqual(provider.requests.count, 2)
     }
 }
@@ -256,7 +258,7 @@ final class PromptStoreTests: XCTestCase {
         store.popupPromptID = "mine"
 
         let reloaded = PromptStore(defaults: defaults)
-        XCTAssertEqual(reloaded.templates, [edited, .technical, mine])
+        XCTAssertEqual(reloaded.templates, [edited, mine])
         XCTAssertEqual(reloaded.popupPrompt, mine)
 
         reloaded.restoreBuiltIns()
@@ -265,19 +267,27 @@ final class PromptStoreTests: XCTestCase {
 
     func testDeletingADefaultPicksAnotherAndTheLastOneStays() {
         let store = PromptStore(defaults: defaults)
-        store.popupPromptID = PromptTemplate.technical.id
-        store.delete(.technical)
-        XCTAssertEqual(store.popupPrompt, .general)
+        store.popupPromptID = PromptTemplate.learning.id
         store.delete(.learning)
+        XCTAssertEqual(store.popupPrompt, .general)
         store.delete(.general)
         XCTAssertEqual(store.templates, [.general])
     }
 
+    func testRemovedBuiltInDisappearsFromSavedPrompts() throws {
+        let old = [PromptTemplate.general, .init(id: "technical", name: "Kỹ thuật/BI", instructions: "x")]
+        defaults.set(try JSONEncoder().encode(old), forKey: "promptTemplates")
+        defaults.set("technical", forKey: "popupPromptID")
+        let store = PromptStore(defaults: defaults)
+        XCTAssertEqual(store.templates, [.general])
+        XCTAssertEqual(store.popupPrompt, .general)
+    }
+
     func testDuplicateIsIndependent() {
         let store = PromptStore(defaults: defaults)
-        store.duplicate(.technical)
-        XCTAssertEqual(store.templates.count, 4)
-        XCTAssertEqual(store.templates[2].instructions, PromptTemplate.technical.instructions)
+        store.duplicate(.learning)
+        XCTAssertEqual(store.templates.count, 3)
+        XCTAssertEqual(store.templates[2].instructions, PromptTemplate.learning.instructions)
         XCTAssertFalse(store.templates[2].isBuiltIn)
     }
 }
@@ -316,7 +326,7 @@ final class ProviderRequestTests: XCTestCase {
     }
 
     func testBothProvidersSendTemplateRulesAndTaggedText() async throws {
-        let request = TranslationRequest(text: exam, source: .english, target: .vietnamese, prompt: .technical)
+        let request = TranslationRequest(text: exam, source: .english, target: .vietnamese, prompt: glossary)
         let tagged = "<\(request.boundary)>\n\(exam)\n</\(request.boundary)>"
 
         let cloud = try await sent(by: OpenAIProvider(baseURL: "https://example.invalid/v1", apiKey: "test", model: "m"), request)

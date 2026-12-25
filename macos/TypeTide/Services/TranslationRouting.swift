@@ -20,6 +20,10 @@ enum TranslationRouting {
             return TranslationRoute(source: foreign, target: native)
         case .auto:
             let detected = Language.detect(in: text)
+            // Reading a page that mixes both languages: a few native words must not turn it around.
+            if !isWrite, detected == native, foreign != native, foreign.share(of: text, versus: native) >= 1.0 / 3 {
+                return TranslationRoute(source: foreign, target: native)
+            }
             let target: Language
             if detected == native {
                 target = foreign

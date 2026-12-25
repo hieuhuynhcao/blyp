@@ -81,22 +81,66 @@ enum Language: String, CaseIterable, Identifiable {
 
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(trimmed)
-        guard let dominant = recognizer.dominantLanguage else { return nil }
+        return recognizer.dominantLanguage.flatMap { Language(detected: $0) }
+    }
 
-        switch dominant {
-        case .english: return .english
-        case .simplifiedChinese, .traditionalChinese: return .chinese
-        case .hindi: return .hindi
-        case .spanish: return .spanish
-        case .french: return .french
-        case .arabic: return .arabic
-        case .bengali: return .bengali
-        case .russian: return .russian
-        case .portuguese: return .portuguese
-        case .indonesian: return .indonesian
-        case .vietnamese: return .vietnamese
+    private init?(detected: NLLanguage) {
+        switch detected {
+        case .english: self = .english
+        case .simplifiedChinese, .traditionalChinese: self = .chinese
+        case .hindi: self = .hindi
+        case .spanish: self = .spanish
+        case .french: self = .french
+        case .arabic: self = .arabic
+        case .bengali: self = .bengali
+        case .russian: self = .russian
+        case .portuguese: self = .portuguese
+        case .indonesian: self = .indonesian
+        case .vietnamese: self = .vietnamese
         default: return nil
         }
+    }
+
+    // MARK: Mixed text
+
+    private static func sentences(in text: String) -> [String] {
+        text.split(whereSeparator: \.isNewline).flatMap { line -> [String] in
+            let line = String(line), tokenizer = NLTokenizer(unit: .sentence)
+            tokenizer.string = line
+            return tokenizer.tokens(for: line.startIndex..<line.endIndex).map { String(line[$0]) }
+        }
+    }
+
+    private static func letterCount(_ text: String) -> Int { text.count(where: \.isLetter) }
+
+    private var recognized: NLLanguage { self == .chinese ? .simplifiedChinese : NLLanguage(rawValue) }
+
+    /// How much of the text, by letters, is in sentences of this language rather than `other` (0...1).
+    func share(of text: String, versus other: Language) -> Double {
+        var own = 0, total = 0
+        for sentence in Self.sentences(in: text) {
+            let count = Self.letterCount(sentence)
+            guard count > 0 else { continue }
+            let recognizer = NLLanguageRecognizer()
+            recognizer.languageConstraints = [recognized, other.recognized]
+            recognizer.processString(sentence)
+            total += count
+            if recognizer.dominantLanguage == recognized { own += count }
+        }
+        return total == 0 ? 0 : Double(own) / Double(total)
+    }
+
+    /// The main language among the sentences that aren't in this one; nil when all of them are.
+    func mainOtherLanguage(in text: String) -> Language? {
+        var counts: [Language: Int] = [:]
+        for sentence in Self.sentences(in: text) {
+            let recognizer = NLLanguageRecognizer()
+            recognizer.processString(sentence)
+            guard let best = recognizer.languageHypotheses(withMaximum: 1).first, best.value >= 0.6,
+                  let language = Language(detected: best.key), language != self else { continue }
+            counts[language, default: 0] += Self.letterCount(sentence)
+        }
+        return counts.max { $0.value < $1.value }?.key
     }
 }
 

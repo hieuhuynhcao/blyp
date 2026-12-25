@@ -62,7 +62,7 @@ final class LanguageAndCacheTests: XCTestCase {
         let others = [
             key(cloud("https://b.example/v1")), key(cloud("https://a.example/v1", "m2")),
             key(OllamaProvider(model: "m1")), key(OllamaProvider(model: "m2")),
-            key(cloud(), prompt: .technical), key(cloud(), prompt: nil),
+            key(cloud(), prompt: .learning), key(cloud(), prompt: nil),
             key(cloud(), from: nil), key(cloud(), to: .french), key(cloud(), style: .formal),
             key(cloud(), format: "markdown"), key(cloud(), text: "再见")
         ]

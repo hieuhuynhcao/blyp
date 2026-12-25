@@ -28,15 +28,11 @@ nonisolated struct PromptTemplate: Codable, Identifiable, Hashable, Sendable {
     static let general = PromptTemplate(id: "general", name: "Dịch thông thường", instructions: """
         Write natural, fluent {{target_lang}} that a native speaker would write. Keep names, numbers and units accurate.
         """)
-    static let technical = PromptTemplate(id: "technical", name: "Kỹ thuật/BI", instructions: """
-        This is technical text about software, data or business intelligence. Translate it into clear {{target_lang}}.
-        Keep these in the original language, exactly as written: technical terms (such as DirectQuery, Import, Dual, composite model, storage mode, slicer, measure, cache, join), product names, table names, column names, file names, and code.
-        """)
     static let learning = PromptTemplate(id: "learning", name: "Học tiếng Anh", instructions: """
         First write the complete translation in {{target_lang}}.
         Then leave one empty line and add a short list of up to 8 difficult English words or phrases from the English side, one per line, as: - word: short meaning in the other language of the pair {{source_lang}} / {{target_lang}}.
         """, addsNotes: true)
-    static let builtIns = [general, technical, learning]
+    static let builtIns = [general, learning]
 }
 
 @MainActor
@@ -58,8 +54,9 @@ final class PromptStore: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let stored = defaults.data(forKey: Keys.templates)
-            .flatMap { try? JSONDecoder().decode([PromptTemplate].self, from: $0) } ?? []
+        let stored = (defaults.data(forKey: Keys.templates)
+            .flatMap { try? JSONDecoder().decode([PromptTemplate].self, from: $0) } ?? [])
+            .filter { $0.id != "technical" }   // a former built-in, removed
         templates = stored.isEmpty ? PromptTemplate.builtIns : stored
         popupPromptID = defaults.string(forKey: Keys.popupPrompt) ?? PromptTemplate.general.id
         rewritePromptID = defaults.string(forKey: Keys.rewritePrompt) ?? PromptTemplate.general.id
@@ -97,7 +94,7 @@ final class PromptStore: ObservableObject {
         persist()
     }
 
-    /// Bring back the three originals with their original text; the user's own prompts stay.
+    /// Bring back the originals with their original text; the user's own prompts stay.
     func restoreBuiltIns() {
         templates = PromptTemplate.builtIns + templates.filter { !$0.isBuiltIn }
         persist()

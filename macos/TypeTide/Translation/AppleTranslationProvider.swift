@@ -59,11 +59,16 @@ struct AppleTranslationProvider: TranslationProvider {
         guard first.style == .faithful else {
             throw TranslationError.notConfigured("Apple Translation supports the Faithful style only. Choose Faithful in Behavior settings, or use Ollama or an API backend for other styles.")
         }
-        guard let source = first.source ?? Language.detect(in: requests.map(\.text).joined(separator: "\n")) else {
+        let text = requests.map(\.text).joined(separator: "\n")
+        guard var source = first.source ?? Language.detect(in: text) else {
             throw TranslationError.notConfigured("Couldn't detect the source language. Choose a fixed translation direction in Language settings.")
         }
-        guard source != first.target else {
-            throw TranslationError.notConfigured("The text is already in \(source.promptName). Choose another target language.")
+        if source == first.target {
+            // Mixed text is often detected as the target language because of a few words.
+            guard let other = source.mainOtherLanguage(in: text) else {
+                throw TranslationError.notConfigured("The text is already in \(source.promptName). Choose another target language.")
+            }
+            source = other
         }
         let status = await AppleTranslation.status(from: source, to: first.target)
         if let problem = AppleTranslation.problem(status, from: source, to: first.target) {
@@ -72,11 +77,14 @@ struct AppleTranslationProvider: TranslationProvider {
         let session = TranslationSession(installedSource: AppleTranslation.locale(for: source),
                                          target: AppleTranslation.locale(for: first.target))
         do {
-            let responses = try await session.translations(from: requests.enumerated().map {
-                .init(sourceText: $1.text, clientIdentifier: String($0))
+            var results = requests.map(\.text)
+            // Pieces already in the target language stay word for word: Apple would rephrase them.
+            var pending = results.indices.filter { source.share(of: results[$0], versus: first.target) > 0 }
+            if pending.isEmpty { pending = Array(results.indices) }
+            let responses = try await session.translations(from: pending.map {
+                .init(sourceText: results[$0], clientIdentifier: String($0))
             })
             try Task.checkCancellation()
-            var results = requests.map(\.text)
             for response in responses {
                 if let index = response.clientIdentifier.flatMap({ Int($0) }) { results[index] = response.targetText }
             }

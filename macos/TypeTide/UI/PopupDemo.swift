@@ -115,6 +115,7 @@ enum PopupDemo {
         var body: some View {
             switch kind {
             case "black": Color.black
+            case "pink": Color(red: 0.98, green: 0.89, blue: 0.87)
             case "colors":
                 ZStack {
                     LinearGradient(colors: [.red, .yellow, .green, .blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)

@@ -66,7 +66,7 @@ struct PromptsSettingsView: View {
         ), presenting: deleting) { template in
             Button("Delete", role: .destructive) { store.delete(template) }
         }
-        .confirmationDialog("Restore the three original prompts?", isPresented: $confirmsRestore) {
+        .confirmationDialog("Restore the original prompts?", isPresented: $confirmsRestore) {
             Button("Restore") { store.restoreBuiltIns() }
         } message: {
             Text("Your edits to them are lost. Prompts you created stay.")
