@@ -55,7 +55,7 @@ xcodebuild -project macos/TypeTide.xcodeproj -scheme TypeTide \
 xcodebuild -project macos/TypeTide.xcodeproj -scheme TypeTide -configuration Debug build
 ```
 
-CI (`.github/workflows/ci.yml`) runs the tests, the analyzer and an unsigned Release build on pushes to `blyp` and on pull requests.
+CI (`.github/workflows/ci.yml`) runs the tests, the analyzer and an unsigned Release build on pushes to `blyp` and on pull requests. A second job opens that Release build on macOS 26 and checks that it stays open.
 
 ## Releases (Blyp, macOS only)
 

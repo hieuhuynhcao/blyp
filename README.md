@@ -20,7 +20,7 @@ Thích dùng chuột hơn? Bật icon nổi để bấm dịch ngay sau khi bôi
 
 **Dịch theo ý bạn.** Tự viết prompt, lưu nhiều mẫu và đổi nhanh khi cần. Có sẵn mẫu *Học tiếng Anh*, kèm danh sách từ đáng học.
 
-**Dịch câu hỏi, không trả lời thay.** Blyp nhận ra khi LLM trả lời hoặc bỏ sót nội dung, tự dịch lại và báo cho bạn nếu vẫn chưa ổn.
+**Dịch câu hỏi, không trả lời thay.** Blyp thường nhận ra khi LLM trả lời hoặc bỏ sót nội dung, tự dịch lại và báo cho bạn nếu vẫn chưa ổn.
 
 **Thay chữ an toàn.** Nếu bạn chuyển sang app hoặc ô khác khi đang chờ, Blyp không dán nhầm mà hiện bản dịch trong bảng.
 
@@ -35,7 +35,7 @@ Thích dùng chuột hơn? Bật icon nổi để bấm dịch ngay sau khi bôi
 
 ## Và còn nữa
 
-- 11 ngôn ngữ: Việt, Anh, Trung, Hindi, Tây Ban Nha, Pháp, Ả Rập, Bengal, Nga, Bồ Đào Nha, Indonesia.
+- 11 ngôn ngữ: Việt, Anh, Trung, Hindi, Tây Ban Nha, Pháp, Ả Rập, Bengal, Nga, Bồ Đào Nha, Indonesia. Riêng tiếng Bengal cần dùng LLM.
 - Giao diện tiếng Việt và tiếng Anh.
 - Theo dõi số token và chi phí ước tính của từng LLM cloud.
 - Báo khi có bản mới, tắt được bất cứ lúc nào.
@@ -76,7 +76,7 @@ Bạn cũng có thể tự vào **System Settings → Privacy & Security → Acc
 
 ### 4. Dịch thử
 
-Mở Notes, gõ một câu tiếng Anh, bôi đen rồi nhấn **⌥D** (Option + D). Nếu Blyp báo thiếu gói ngôn ngữ, vào **Settings → LLMs** để tải.
+Mở Notes, gõ một câu tiếng Anh, bôi đen rồi nhấn **⌥D** (Option + D). Nếu Blyp báo thiếu gói ngôn ngữ, vào **Cài đặt → LLM** để tải.
 
 ### Cập nhật
 

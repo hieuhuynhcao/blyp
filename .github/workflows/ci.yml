@@ -14,7 +14,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: XCTest (unsigned)
         run: |
@@ -39,3 +39,32 @@ jobs:
           app="$RUNNER_TEMP/DerivedData/Build/Products/Release/Blyp.app"
           ./macos/scripts/check-runtime-compatibility.sh "$app"
           cmp LICENSE "$app/Contents/Resources/LICENSE"
+          # Ad hoc, but with the Hardened Runtime, as releases have.
+          codesign --force --options runtime --entitlements macos/TypeTide/TypeTide.entitlements --sign - "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Blyp.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Blyp-Release
+          path: ${{ runner.temp }}/Blyp.zip
+          if-no-files-found: error
+          retention-days: 3
+
+  # The build machine runs macOS 27; Blyp promises macOS 26.
+  macos26:
+    name: Launch on macOS 26
+    needs: macos
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Blyp-Release
+          path: ${{ runner.temp }}/release
+      - name: Stays open for 10 seconds
+        run: |
+          sw_vers
+          [ "$(sw_vers -productVersion | cut -d. -f1)" = 26 ]
+          ditto -x -k "$RUNNER_TEMP/release/Blyp.zip" "$RUNNER_TEMP/app"
+          ./macos/scripts/check-launch.sh "$RUNNER_TEMP/app/Blyp.app"
