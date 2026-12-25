@@ -63,16 +63,6 @@ enum Language: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 翻译提示词模板
-    func translationPrompt(for text: String, targetLanguage: Language) -> String {
-        return """
-        Translate the following \(displayName) text to \(targetLanguage.displayName). Only provide the translation, no explanation or additional text.
-
-        \(displayName): \(text)
-        \(targetLanguage.displayName):
-        """
-    }
-
     /// 用 NaturalLanguage 检测文本的主语言，映射到支持的语言之一。
     /// 文本为空、无法判断、或不在支持集合内时返回 nil（交由调用方走兜底方向）。
     static func detect(in text: String) -> Language? {
@@ -190,10 +180,5 @@ struct LanguageConfig {
         set {
             UserDefaults.standard.set(newValue.rawValue, forKey: "targetLanguage")
         }
-    }
-
-    /// 检查是否选择了相同的源语言和目标语言
-    static var isSameLanguage: Bool {
-        return sourceLanguage == targetLanguage
     }
 }

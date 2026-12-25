@@ -32,11 +32,6 @@ final class SelectionIconWindow {
         show(atOrigin: origin, onTap: onTap)
     }
 
-    /// 在某点附近显示图标；点击执行 onTap。
-    func show(at point: NSPoint, onTap: @escaping (NSRect) -> Void) {
-        show(atOrigin: NSPoint(x: point.x + 6, y: point.y - size - 6), onTap: onTap)
-    }
-
     private func show(atOrigin origin: NSPoint, onTap: @escaping (NSRect) -> Void) {
         hide()
 

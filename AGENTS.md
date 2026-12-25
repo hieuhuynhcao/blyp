@@ -29,7 +29,7 @@ pair, per-shortcut direction (auto-detect or fixed), 4 rewrite styles.
 - `UI/` — `TranslationPopupView` + `PopupController`, `SelectionIconWindow`.
 - `Config/` — `AppSettings` (single source of truth, UserDefaults-backed), `LLMProfileStore` (LLM profiles; keys in the Keychain by profile id), `PromptStore`, `LanguageConfig`.
 - `Services/` — `GlobalShortcutCenter` (Carbon, multi-hotkey), `SystemServiceProvider`.
-- `Views/` — `MenuBarView`, `SettingsView/*` (General, Behavior, LLMs, Language, Models, Shortcuts, Skip Apps, About).
+- `Views/` — `SettingsView/*` (General, Behavior, LLMs, Language, Models, Shortcuts, Skip Apps, About).
 
 ### Conventions & gotchas
 
