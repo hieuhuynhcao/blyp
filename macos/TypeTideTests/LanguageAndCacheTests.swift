@@ -49,6 +49,22 @@ final class LanguageAndCacheTests: XCTestCase {
         XCTAssertNil(Language.detect(in: "   \n"))
     }
 
+    func testShortTextFallsBackToTheUsersTwoLanguages() {
+        func route(_ text: String, isWrite: Bool) -> TranslationRoute {
+            TranslationRouting.resolve(text: text, mode: .auto, isWrite: isWrite, native: .vietnamese, foreign: .english)
+        }
+        for isWrite in [true, false] {
+            XCTAssertEqual(route("hi my name is Hieu", isWrite: isWrite), .init(source: .english, target: .vietnamese))
+            for text in ["toi dang hoc", "mai gap nhe"] {
+                XCTAssertEqual(route(text, isWrite: isWrite), .init(source: .vietnamese, target: .english), text)
+            }
+        }
+        // Clearly another language: supported ones are kept, others are still reported as unknown.
+        XCTAssertEqual(route("Je suis étudiant à Paris", isWrite: true).source, .french)
+        XCTAssertNil(route("Guten Morgen, wie geht es dir", isWrite: true).source)
+        XCTAssertNil(Language.detect(in: " \n", native: .vietnamese, foreign: .english))
+    }
+
     func testDirectionLabels() {
         XCTAssertEqual(TranslationDirection.nativeToForeign.label(native: .chinese, foreign: .english), "中文 → English")
         XCTAssertEqual(TranslationDirection.foreignToNative.label(native: .chinese, foreign: .english), "English → 中文")

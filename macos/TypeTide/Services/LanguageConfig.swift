@@ -76,6 +76,19 @@ enum Language: String, CaseIterable, Identifiable {
         return recognizer.dominantLanguage.flatMap { Language(detected: $0) }
     }
 
+    /// Short text is often taken for a language Blyp doesn't have ("hi my name is Hieu" for Dutch).
+    /// Unless macOS is sure of that, pick the likelier of the user's own two languages.
+    static func detect(in text: String, native: Language, foreign: Language) -> Language? {
+        if let language = detect(in: text) { return language }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        guard let best = recognizer.languageHypotheses(withMaximum: 1).first, best.value < 0.9 else { return nil }
+        recognizer.reset()
+        recognizer.languageConstraints = [native.recognized, foreign.recognized]
+        recognizer.processString(text)
+        return recognizer.dominantLanguage.flatMap { Language(detected: $0) }
+    }
+
     private init?(detected: NLLanguage) {
         switch detected {
         case .english: self = .english

@@ -4,6 +4,7 @@
 
 - ⌥R không còn dán nhầm chỗ: nếu bạn đổi sang app hoặc ô nhập khác trong lúc chờ dịch, Blyp hiện bản dịch trong bảng để bạn tự Thay chữ hoặc Sao chép.
 - Khi thiếu quyền Accessibility, Blyp tự mở màn hình hướng dẫn cấp lại quyền, cả khi mở app lẫn khi nhấn ⌥D hoặc ⌥R.
+- Nhận đúng ngôn ngữ của nhiều câu ngắn trước đây bị báo "Không nhận ra ngôn ngữ", như "hi my name is Hieu" hay "toi dang hoc".
 - Xem giấy phép ngay trong mục Giới thiệu.
 - App được ký bằng một chứng chỉ cố định và bật Hardened Runtime. Vì chữ ký khác bản 1.0.0, lần cập nhật này cần cấp lại quyền Accessibility.
 

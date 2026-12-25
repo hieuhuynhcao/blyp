@@ -162,7 +162,7 @@ final class TriggerController {
     func presentRead(text: String, document: RichDocument? = nil, element: AXUIElement?, range: CFRange?, targetOverride: Language? = nil,
                      dismissOnInteraction: Bool = true, expandingFrom iconFrame: NSRect? = nil) {
         let anchor = PopupPositioner.anchorRect(element: element, range: range)
-        let dir = targetOverride.map { (from: Language.detect(in: text), to: $0) }
+        let dir = targetOverride.map { (from: Language.detect(in: text, native: nativeLanguage, foreign: foreignLanguage), to: $0) }
             ?? resolveDirection(text: text, mode: AppSettings.readDirection, isWrite: false)
         let model = PopupController.shared.show(original: text, target: dir.to, anchor: anchor,
                                                 onReplace: nil, dismissOnInteraction: dismissOnInteraction,
@@ -323,7 +323,7 @@ final class TriggerController {
 
     func rewrite(_ cap: RewriteCapture, in target: RewriteTarget, action: ShortcutAction, requestID: UInt64) async {
         let style = AppSettings.rewriteStyle
-        let dir = targetOverride(for: action).map { (from: Language.detect(in: cap.text), to: $0) }
+        let dir = targetOverride(for: action).map { (from: Language.detect(in: cap.text, native: nativeLanguage, foreign: foreignLanguage), to: $0) }
             ?? resolveDirection(text: cap.text, mode: AppSettings.rewriteDirection, isWrite: true)
 
         /// 弹窗显示译文 + Replace 按钮（顶部可改目标语言）
