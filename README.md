@@ -43,4 +43,4 @@ Cần Xcode 27. GitHub Actions chạy cùng bộ test này cho nhánh `blyp` và
 
 ## Nguồn gốc
 
-Blyp được fork từ [TypeTide](https://github.com/everettjf/typetide), © 2026 AtomSprout, giấy phép MIT (xem [LICENSE](LICENSE), cũng có trong app và file DMG). Thư mục `windows/`, `README.zh-CN.md` và phần lớn `docs/` là của bản gốc, Blyp không sửa.
+Blyp được fork từ [TypeTide](https://github.com/everettjf/typetide), © 2026 AtomSprout, giấy phép MIT (xem [LICENSE](LICENSE), cũng có trong app và file DMG).

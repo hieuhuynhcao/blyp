@@ -16,17 +16,6 @@ macos/TypeTide.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
 xcuserdata/
 DerivedData/
 
-# Windows
-windows/build/
-windows/out/
-*.exe
-*.obj
-*.pdb
-*.ilk
-*.msi
-.vs/
-CMakeUserPresets.json
-
 # macOS
 .DS_Store
 *.swp

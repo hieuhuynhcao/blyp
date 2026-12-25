@@ -3,7 +3,7 @@
 System-wide **AI translation + inline rewrite** for macOS 26+ on Apple Silicon, forked from TypeTide.
 
 - `macos/` — the app (Swift, SwiftUI and AppKit, no external packages). The project, scheme and module keep the name `TypeTide`; the product is `Blyp.app`.
-- `windows/` — TypeTide's Windows app, unmodified and not built or released here. Don't change it.
+- `contracts/` — language detection and routing cases, checked by `SharedContractTests`.
 
 The app does two things:
 
@@ -49,42 +49,10 @@ xcodebuild -scheme TypeTide -configuration Debug build   # signed
 
 CI (`.github/workflows/ci.yml`) runs the tests, the analyzer and an unsigned Release build on pushes to `blyp` and on pull requests.
 
-## Windows (`windows/`, inherited from TypeTide)
-
-Pure Win32 + WinHTTP + UI Automation, C++20, CMake + Ninja, zero third-party
-dependencies (tiny JSON parser included in `src/Json.h`).
-
-- `src/App.*` — orchestrator (TriggerController equivalent), owns the message-only window that receives hotkeys and worker notifications.
-- `src/SelectionCapture.*` — UI Automation TextPattern selection + synthetic Ctrl+C clipboard fallback (clipboard always restored); also returns the selection's screen rect for popup anchoring.
-- `src/TextReplacer.*` — synthetic Ctrl+V paste (undo-safe), clipboard restored after.
-- `src/Translator.*` — provider interface; Ollama NDJSON + OpenAI SSE streaming over WinHTTP; in-memory LRU cache. Ollama requests send `"think": false` (retry without on 400) — thinking models (qwen3 family) otherwise stall for minutes on hidden reasoning.
-- `src/OllamaModels.*` — `/api/tags` model list (settings dropdown) + auto-replace an uninstalled configured model at startup.
-- `src/Language.*` — 11 languages, prompts, detection (script ranges + Latin stopword scoring).
-- `src/PopupWindow.*` — streaming translation popup (Copy / Replace, Esc / click-outside dismiss).
-- `src/SelectionIcon.*` / `src/SelectionMonitor.*` — floating icon & auto-translate triggers (WH_MOUSE_LL).
-- `src/SettingsWindow.*` — native settings dialog (tabs: General, Backend, Language, Shortcuts, Behavior, About).
-- `src/Settings.*` — JSON settings at `%APPDATA%\TypeTide\settings.json`.
-- `src/TrayIcon.*`, `src/Hotkeys.*`, `src/LaunchAtLogin.*` (HKCU Run key), `src/UpdateChecker.*`.
-
-### Conventions & gotchas
-
-- All UI on the main thread, and the main thread NEVER sleeps (a stalled message loop gets WH_*_LL hooks silently removed). Waiting work (clipboard-fallback capture, paste replace, HTTP) lives on worker threads posting `WM_APP_*` messages with heap payloads (receiver frees).
-- Workers must not read `Settings::shared()` — snapshot config on the main thread and pass it in (see `BackendConfig` in Translator.cpp, `FetchInstalledAsync`).
-- Paste replace uses clipboard delayed rendering (WM_RENDERFORMAT = "target consumed the paste"); settings saves are atomic (tmp+rename); crashes dump minidumps to `%APPDATA%\TypeTide\crashes`.
-- `RegisterHotKey` fails if another app owns the combo — surface it, don't crash.
-- Keep feature parity with macOS where it makes sense; follow Windows conventions where they differ (tray vs menu bar, Alt vs ⌥, registry Run key vs SMAppService).
-
-### Build
-
-```powershell
-cd windows
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
-```
-
 ## Releases (Blyp, macOS only)
 
 - Write the notes under `## X.Y.Z` in `CHANGELOG.md`, commit, run `scripts/release.sh X.Y.Z`, try the DMG, then `scripts/release.sh publish`. Never publish without the owner's approval.
-- The version lives in `project.pbxproj` only. The root `VERSION` file and `scripts/release-windows.ps1` belong to the unmodified Windows app.
+- The version lives in `project.pbxproj` only.
 - Releases are signed with the self-signed "Blyp Release" certificate, pinned in `scripts/release-certificate.sha1`; `release.sh` stops on anything else. Its private key lives only in the owner's keychain and `.p12` backup: never ask for it, print it or commit it. Never upload a build signed with an Apple Development certificate: its signature contains the owner's email. See `docs/signing.md`.
 - The certificate keeps the designated requirement stable, which Accessibility relies on. The Keychain doesn't: without an Apple team ID it asks again after each update.
 - `UpdateChecker` reads `releases/latest` of `hieuhuynhcao/blyp` at most once a day, never right at launch, and only shows a link.
