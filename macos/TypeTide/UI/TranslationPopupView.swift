@@ -288,13 +288,16 @@ struct TranslationPopupView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { PopupSheetBackground(opacity: sheetOpacity) }
-        .overlay(alignment: .top) {
-            // Static gradient, not an animation: it only marks that work is in progress.
-            LinearGradient(colors: Theme.brandColors, startPoint: .leading, endPoint: .trailing)
-                .frame(height: 2)
-                .opacity(model.isTranslating ? 1 : 0)
-                .animation(reduceMotion ? nil : .easeOut(duration: Theme.Popup.motion), value: model.isTranslating)
-                .accessibilityHidden(true)
+        .overlay {
+            ZStack {
+                if model.isTranslating {
+                    TranslatingBorder(cornerRadius: Theme.Popup.sheetRadius, isAnimated: !reduceMotion)
+                        .transition(.opacity)
+                }
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: Theme.Popup.motion), value: model.isTranslating)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
         .clipShape(.rect(cornerRadius: Theme.Popup.sheetRadius, style: .continuous))
         .padding(.horizontal, Theme.Popup.inset)

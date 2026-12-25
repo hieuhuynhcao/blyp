@@ -51,6 +51,9 @@ enum Theme {
         static let iconSize: CGFloat = 32
 
         static let motion: TimeInterval = 0.2
+        static let translatingBorderWidth: CGFloat = 2.5
+        /// Seconds for the gradient to go once around the text.
+        static let translatingTurn: TimeInterval = 2.4
         static let fontSizes: ClosedRange<Double> = 12...22
         static let defaultFontSize = 14.0
         /// Below 0.72 the text can drop under 4.5:1 on a worst-case background (see PopupThemeTests).
