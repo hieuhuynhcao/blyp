@@ -92,15 +92,15 @@ struct SettingsNote: View {
 /// Compact semantic feedback shared by setup, backend and diagnostics pages.
 struct StatusPill: View {
     let text: String
-    let style: TypeTideStatusStyle
+    let style: StatusStyle
 
     var body: some View {
         Label(text, systemImage: style.symbol)
             .font(.caption.weight(.medium))
             .foregroundStyle(style.color)
-            .padding(.horizontal, TypeTideTheme.Spacing.small)
-            .frame(minHeight: TypeTideTheme.Control.compactHeight)
-            .background(style.color.opacity(0.1), in: .rect(cornerRadius: TypeTideTheme.Radius.control))
+            .padding(.horizontal, Theme.Spacing.small)
+            .frame(minHeight: Theme.Control.compactHeight)
+            .background(style.color.opacity(0.1), in: .rect(cornerRadius: Theme.Radius.control))
             .accessibilityElement(children: .combine)
     }
 }
@@ -110,7 +110,7 @@ struct SettingsEmptyState: View {
     let title: String
     let message: String
     let symbol: String
-    var tint: Color = TypeTideTheme.accent
+    var tint: Color = Theme.accent
 
     var body: some View {
         ContentUnavailableView {
@@ -128,7 +128,7 @@ extension View {
     func settingsPage(_ title: String) -> some View {
         self
             .formStyle(.grouped)
-            .tint(TypeTideTheme.accent)
+            .tint(Theme.accent)
             .accessibilityLabel(title)
             .frame(maxWidth: 640, alignment: .topLeading)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

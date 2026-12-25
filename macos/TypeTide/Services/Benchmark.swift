@@ -48,7 +48,6 @@ enum Benchmark {
             dismissOnInteraction: false)
         model.appendTranslation(String(repeating: "Con cáo nâu nhanh nhẹn nhảy qua con chó lười. ", count: 6))
         model.finishTranslation()
-        model.finishTide()
         for window in NSApp.windows where window is NSPanel && window.isVisible { window.displayIfNeeded() }
         CATransaction.flush()
         let parts = start.duration(to: .now).components

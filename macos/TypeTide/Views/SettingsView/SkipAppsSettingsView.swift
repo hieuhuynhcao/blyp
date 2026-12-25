@@ -49,7 +49,7 @@ struct SkipAppsSettingsView: View {
                         title: "Monitoring all apps",
                         message: "No exclusions are configured. Blyp is active wherever selection capture is supported.",
                         symbol: "checkmark.shield.fill",
-                        tint: TypeTideTheme.success
+                        tint: Theme.success
                     )
                 } else {
                     ForEach(appSkipList, id: \.self) { app in

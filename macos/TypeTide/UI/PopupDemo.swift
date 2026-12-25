@@ -1,0 +1,79 @@
+#if DEBUG
+import AppKit
+import SwiftUI
+
+/// Development only: `--demo short|long|loading|error|icon --backdrop white|black|colors [--dark]`
+/// shows the real popup over its own backdrop window, for screenshots.
+@MainActor
+enum PopupDemo {
+    private static var backdrop: NSWindow?
+
+    static func runIfRequested() {
+        let arguments = ProcessInfo.processInfo.arguments
+        func value(_ name: String) -> String? {
+            arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+        }
+        guard let state = value("--demo") else { return }
+        NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
+
+        let visible = NSScreen.main?.visibleFrame ?? .zero
+        let area = NSRect(x: visible.midX - 280, y: visible.midY - 270, width: 560, height: 540)
+        let window = NSWindow(contentRect: area, styleMask: .borderless, backing: .buffered, defer: false)
+        window.level = .floating
+        window.contentView = NSHostingView(rootView: Backdrop(kind: value("--backdrop") ?? "white"))
+        window.orderFrontRegardless()
+        backdrop = window
+
+        let anchor = NSRect(x: area.minX + 70, y: area.maxY - 50, width: 200, height: 20)
+        if state == "icon" {
+            SelectionIconWindow.shared.show(near: anchor, fallback: .zero) { _ in }
+        }
+        defer {
+            // For screenshots: "x,y,w,h" with a top-left origin.
+            let top = (NSScreen.screens.first?.frame.maxY ?? 0) - area.maxY
+            print("REGION \(Int(area.minX)),\(Int(top)),\(Int(area.width)),\(Int(area.height))")
+            fflush(stdout)
+        }
+        guard state != "icon" else { return }
+        // Leave time to start a recording before the popup grows out of the icon.
+        if arguments.contains("--expand") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                present(state, anchor: anchor, from: NSRect(x: anchor.maxX + 6, y: anchor.minY, width: 32, height: 32))
+            }
+        } else {
+            present(state, anchor: anchor, from: nil)
+        }
+    }
+
+    private static func present(_ state: String, anchor: NSRect, from icon: NSRect?) {
+        let model = PopupController.shared.show(
+            original: "Which storage mode should you use for Date and Product?", target: .vietnamese,
+            anchor: anchor, onReplace: {}, dismissOnInteraction: false,
+            expandingFrom: icon)
+        model.onRetry = {}
+        let sentence = "Mô hình tổng hợp gồm các bảng sau. Bộ lọc phải tải từ bộ nhớ đệm. "
+        switch state {
+        case "short": model.appendTranslation("Bạn nên dùng chế độ lưu trữ nào cho Date và Product?"); model.finishTranslation()
+        case "long": model.appendTranslation(String(repeating: sentence, count: 30)); model.finishTranslation()
+        case "error": model.failTranslation("Can't reach Ollama. Start Ollama and verify 127.0.0.1:11434.")
+        default: break
+        }
+    }
+
+    private struct Backdrop: View {
+        let kind: String
+        var body: some View {
+            switch kind {
+            case "black": Color.black
+            case "colors":
+                ZStack {
+                    LinearGradient(colors: [.red, .yellow, .green, .blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Text(String(repeating: "Background text 文字 ", count: 120)).font(.title2.bold()).foregroundStyle(.white)
+                }
+            default: Color.white.overlay(Text(String(repeating: "Background text 文字 ", count: 120)).foregroundStyle(.black))
+            }
+        }
+    }
+}
+#endif

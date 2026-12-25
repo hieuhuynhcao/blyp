@@ -64,7 +64,7 @@ final class SelectionTranslationReplacementE2ETests: XCTestCase {
         let model = try XCTUnwrap(PopupController.shared.currentModel)
         try await waitUntil("streamed translation") { model.translation == "MOCK_TRANSLATION_OK" }
         XCTAssertEqual(model.translation, "MOCK_TRANSLATION_OK")
-        try await waitUntil("completion animation") { model.tidePhase == .complete }
+        try await waitUntil("completed state") { model.phase == .complete }
 
         model.onReplace?()
         try await waitUntil("editor replacement") { editor.string.contains("MOCK_TRANSLATION_OK") }

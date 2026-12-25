@@ -11,21 +11,21 @@ import Combine
 
 @MainActor
 final class TranslationPopupModel: ObservableObject {
-    enum TidePhase: Equatable {
+    enum Phase: Equatable {
         case waiting
         case flowing
-        case settling
         case complete
         case failed
     }
 
     @Published var original: String
     @Published var translation: String = ""
-    @Published var isLoading: Bool = true
     @Published var errorText: String?
-    @Published private(set) var tidePhase: TidePhase = .waiting
+    @Published private(set) var phase: Phase = .waiting
     /// 当前目标语言（弹窗顶部可改选，触发 onRetarget 重新翻译）
     @Published var targetLanguage: Language
+    /// While pinned, clicking elsewhere keeps the popup open.
+    @Published var isPinned = false
 
     /// 复制译文
     var onCopy: (() -> Void)?
@@ -38,6 +38,8 @@ final class TranslationPopupModel: ObservableObject {
     /// 弹窗关闭时取消仍在进行的请求
     var onDismiss: (() -> Void)?
 
+    var isTranslating: Bool { phase == .waiting || phase == .flowing }
+
     init(original: String, target: Language) {
         self.original = original
         self.targetLanguage = target
@@ -45,83 +47,83 @@ final class TranslationPopupModel: ObservableObject {
 
     func resetTranslation() {
         translation = ""
-        isLoading = true
         errorText = nil
-        tidePhase = .waiting
+        phase = .waiting
     }
 
     func appendTranslation(_ delta: String) {
         guard !delta.isEmpty else { return }
         translation += delta
-        isLoading = false
-        tidePhase = .flowing
+        phase = .flowing
     }
 
     func finishTranslation() {
-        isLoading = false
-        tidePhase = translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? .failed : .settling
-    }
-
-    func finishTide() {
-        if tidePhase == .settling { tidePhase = .complete }
+        phase = translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? .failed : .complete
     }
 
     func failTranslation(_ message: String) {
-        isLoading = false
         errorText = message
-        tidePhase = .failed
+        phase = .failed
     }
 }
 
 struct TranslationPopupView: View {
     @ObservedObject var model: TranslationPopupModel
+    /// Fixed while the popup is open; the surface behind this view is created with it.
+    private let isGlass = AppSettings.popupStyle == .glass
+    @AppStorage(AppSettings.Keys.popupSheetOpacity) private var sheetOpacity = Theme.Popup.defaultSheetOpacity
+    @AppStorage(AppSettings.Keys.popupFontSize) private var fontSize = Theme.Popup.defaultFontSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copied = false
+    @State private var appeared = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            Divider()
-            content
+        VStack(spacing: 0) {
+            header.frame(height: Theme.Popup.headerHeight)
+            sheet
+            footer.frame(height: Theme.Popup.footerHeight)
         }
-        .frame(width: TypeTideTheme.Control.popupWidth)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .clipShape(.rect(cornerRadius: TypeTideTheme.Radius.popup))
-        .overlay(
-            RoundedRectangle(cornerRadius: TypeTideTheme.Radius.popup)
-                .stroke(Color.primary.opacity(0.12), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.18), radius: 16, x: 0, y: 6)
+        .opacity(appeared || reduceMotion ? 1 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .modifier(PopupFrame(isGlass: isGlass))
+        .tint(Theme.accent)
+        .onAppear { withAnimation(.easeOut(duration: Theme.Popup.motion)) { appeared = true } }
     }
 
+    // MARK: Header
+
     private var header: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             Image(nsImage: BrandIcon.templateImage)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 14, height: 14)
-                .foregroundStyle(TypeTideTheme.accent)
-            Text("Blyp")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Spacer()
+                .frame(width: 15, height: 15)
+                .accessibilityHidden(true)
             targetMenu
-            Button {
-                PopupController.shared.close()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: TypeTideTheme.Control.minimumHitSize,
-                           height: TypeTideTheme.Control.minimumHitSize)
+            if model.isTranslating {
+                ProgressView()
+                    .controlSize(.mini)
+                    .padding(.leading, 4)
+                    .accessibilityLabel("Translating")
             }
-            .buttonStyle(.plain)
-            .help("Close")
-            .accessibilityLabel("Close translation")
+            Spacer(minLength: 0)
+            iconButton(model.isPinned ? "pin.fill" : "pin",
+                       label: model.isPinned ? "Unpin" : "Pin",
+                       help: model.isPinned ? "Unpin: clicking elsewhere closes this window"
+                                            : "Pin: keep open when clicking elsewhere",
+                       tint: model.isPinned ? Theme.accent : nil) { model.isPinned.toggle() }
+            moreMenu
+            iconButton("xmark", label: "Close translation", help: "Close (Esc)") {
+                PopupController.shared.close()
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.leading, 14)
+        .padding(.trailing, Theme.Popup.inset)
+        .frame(maxHeight: .infinity)
+        .contentShape(.rect)
+        .gesture(WindowDragGesture())
+        .allowsWindowActivationEvents(true)
     }
 
     /// 目标语言下拉：即时把当前译文重定向到任意语言（含第三种语言）
@@ -141,55 +143,110 @@ struct TranslationPopupView: View {
             }
         } label: {
             HStack(spacing: 3) {
-                Image(systemName: "globe")
-                    .font(.system(size: 10))
-                Text(model.targetLanguage.shortName)
-                    .font(.system(size: 11, weight: .medium))
+                Text(model.targetLanguage.shortName).font(.system(size: 12, weight: .medium))
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
             }
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, TypeTideTheme.Spacing.xSmall)
-            .frame(minHeight: TypeTideTheme.Control.compactHeight)
-            .background(.quaternary.opacity(0.55), in: .rect(cornerRadius: TypeTideTheme.Radius.control))
+            .padding(.horizontal, 6)
+            .frame(height: Theme.Control.minimumHitSize)
+            .contentShape(.rect)
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
+        .help("Translate into another language")
+        .accessibilityLabel("Target language")
+        .accessibilityValue(model.targetLanguage.shortName)
     }
 
-    @ViewBuilder
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let err = model.errorText {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label(err, systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(TypeTideTheme.warning)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if model.onRetry != nil {
-                        HStack {
-                            Spacer()
-                            Button {
-                                model.onRetry?()
-                            } label: {
-                                Label("Retry", systemImage: "arrow.clockwise")
-                                    .font(.system(size: 12))
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                        }
+    private var moreMenu: some View {
+        Menu {
+            Button("Automatic Size") { PopupController.shared.useAutomaticSize() }
+                .disabled(AppSettings.popupSize == nil)
+            Divider()
+            Button("Settings…") { SettingsOpener.open() }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 12, weight: .medium))
+                .frame(width: Theme.Control.minimumHitSize, height: Theme.Control.minimumHitSize)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("More")
+        .accessibilityLabel("More options")
+    }
+
+    private func iconButton(_ symbol: String, label: String, help: String, tint: Color? = nil,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(tint ?? .primary)
+        }
+        .buttonStyle(PopupIconButtonStyle())
+        .help(help)
+        .accessibilityLabel(label)
+    }
+
+    // MARK: Text
+
+    private var sheet: some View {
+        Group {
+            if let error = model.errorText {
+                ScrollView {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Theme.warning)
+                            .accessibilityHidden(true)
+                        Text(error)
+                            .foregroundStyle(Color(nsColor: Theme.Popup.text))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .font(.system(size: 13))
+                    .padding(Theme.Popup.textInset.width)
                 }
             } else {
-                ScrollView {
-                    TideTranslationText(model: model, reduceMotion: reduceMotion)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 260)
+                let waiting = model.translation.isEmpty
+                TranslationTextView(text: waiting ? model.original : model.translation,
+                                    fontSize: fontSize,
+                                    color: waiting ? Theme.Popup.secondaryText : Theme.Popup.text,
+                                    label: waiting ? "Original text, translating" : "Translation")
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { PopupSheetBackground(opacity: sheetOpacity) }
+        .overlay(alignment: .top) {
+            // Static gradient, not an animation: it only marks that work is in progress.
+            LinearGradient(colors: Theme.brandColors, startPoint: .leading, endPoint: .trailing)
+                .frame(height: 2)
+                .opacity(model.isTranslating ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeOut(duration: Theme.Popup.motion), value: model.isTranslating)
+                .accessibilityHidden(true)
+        }
+        .clipShape(.rect(cornerRadius: Theme.Popup.sheetRadius, style: .continuous))
+        .padding(.horizontal, Theme.Popup.inset)
+    }
 
-            if !model.translation.isEmpty && model.errorText == nil {
-                HStack(spacing: 10) {
-                    Spacer()
+    // MARK: Footer
+
+    private var footer: some View {
+        HStack(spacing: 2) {
+            iconButton("textformat.size.smaller", label: "Smaller text", help: "Smaller text") { changeFont(by: -1) }
+                .disabled(fontSize <= Theme.Popup.fontSizes.lowerBound)
+            iconButton("textformat.size.larger", label: "Larger text", help: "Larger text") { changeFont(by: 1) }
+                .disabled(fontSize >= Theme.Popup.fontSizes.upperBound)
+            Spacer(minLength: 4)
+            if model.errorText != nil {
+                if model.onRetry != nil {
+                    Button { model.onRetry?() } label: { Label("Retry", systemImage: "arrow.clockwise") }
+                        .buttonStyle(PopupCapsuleButtonStyle(isProminent: true))
+                }
+            } else {
+                HStack(spacing: 8) {
                     Button {
                         model.onCopy?()
                         copied = true
@@ -198,118 +255,115 @@ struct TranslationPopupView: View {
                             copied = false
                         }
                     } label: {
-                        Label(copied ? "Copied" : "Copy",
-                              systemImage: copied ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: 12))
+                        Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(PopupCapsuleButtonStyle(isProminent: false))
                     .accessibilityHint("Copies the complete translation to the clipboard")
 
                     if model.onReplace != nil {
-                        Button {
-                            model.onReplace?()
-                        } label: {
+                        Button { model.onReplace?() } label: {
                             Label("Replace", systemImage: "arrow.left.arrow.right")
-                                .font(.system(size: 12))
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
+                        .buttonStyle(PopupCapsuleButtonStyle(isProminent: true))
+                        .accessibilityHint("Replaces the selected text with the translation")
                     }
                 }
+                // Copying or pasting half a translation is never useful.
+                .disabled(model.phase != .complete)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(.system(size: 12))
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, Theme.Popup.inset + 2)
+    }
+
+    private func changeFont(by delta: Double) {
+        let range = Theme.Popup.fontSizes
+        fontSize = min(max(fontSize + delta, range.lowerBound), range.upperBound)
     }
 }
 
-private struct TideTranslationText: View {
-    @ObservedObject var model: TranslationPopupModel
-    let reduceMotion: Bool
-
-    private var isMoving: Bool {
-        switch model.tidePhase {
-        case .waiting, .flowing, .settling: true
-        case .complete, .failed: false
-        }
-    }
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Group {
-                if model.translation.isEmpty {
-                    Text(model.original)
-                        .foregroundStyle(.secondary.opacity(0.48))
-                } else {
-                    Text(model.translation)
-                        .foregroundStyle(.primary)
-                        .textSelection(.enabled)
-                        .transition(.opacity)
-                }
-            }
-            .font(.system(size: 14))
-            .fixedSize(horizontal: false, vertical: true)
-
-            if isMoving {
-                if reduceMotion {
-                    HStack {
-                        Spacer()
-                        ProgressView().controlSize(.small)
-                    }
-                } else {
-                    TideParticleWave(phase: model.tidePhase)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-        .frame(minHeight: 24)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(model.translation.isEmpty ? "Translating" : "Translation")
-        .accessibilityValue(model.translation.isEmpty ? model.original : model.translation)
-        .animation(reduceMotion ? .easeOut(duration: 0.16) : .easeInOut(duration: 0.28),
-                   value: model.translation.isEmpty)
+/// The one glass layer of a floating panel; its content uses plain fills.
+/// AppKit's glass view is used because a SwiftUI `glassEffect` gives the panel a square shadow.
+enum PopupSurface {
+    @MainActor
+    static func wrap(_ content: NSView, cornerRadius: CGFloat) -> NSView {
+        guard AppSettings.popupStyle == .glass else { return content }
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = cornerRadius
+        // A light tint keeps header and footer symbols legible over bright or busy windows.
+        glass.tintColor = Theme.Popup.sheet.withAlphaComponent(0.35)
+        glass.contentView = content
+        return glass
     }
 }
 
-private struct TideParticleWave: View {
-    let phase: TranslationPopupModel.TidePhase
+private struct PopupFrame: ViewModifier {
+    let isGlass: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Popup.cornerRadius, style: .continuous)
+        content
+            .background(isGlass ? .clear : Color(nsColor: .windowBackgroundColor))
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.6 : 0.2),
+                                   lineWidth: contrast == .increased ? 1 : 0.5)
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+private struct PopupSheetBackground: View {
+    let opacity: Double
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-            Canvas { graphics, size in
-                guard size.width > 0, size.height > 0 else { return }
-                let seconds = context.date.timeIntervalSinceReferenceDate
-                let speed = phase == .settling ? 1.8 : 0.78
-                let progress = (seconds * speed).truncatingRemainder(dividingBy: 1.0)
-                let frontier = CGFloat(progress) * (size.width + 70) - 24
+        let solid = reduceTransparency || contrast == .increased
+        let range = Theme.Popup.sheetOpacities
+        Color(nsColor: Theme.Popup.sheet)
+            .opacity(solid ? 1 : min(max(opacity, range.lowerBound), range.upperBound))
+    }
+}
 
-                for index in 0..<32 {
-                    let row = index % 7
-                    let trail = index / 7
-                    let x = frontier - CGFloat(trail * 13) - CGFloat(row % 2) * 4
-                    let normalizedRow = CGFloat(row) / 6
-                    let wave = sin(CGFloat(seconds * 4.2) + CGFloat(index) * 0.72) * 5
-                    let y = normalizedRow * max(1, size.height - 6) + 3 + wave
-                    guard x > -8, x < size.width + 8 else { continue }
+private struct PopupIconButtonStyle: ButtonStyle {
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
 
-                    let radius = CGFloat(1.2 + Double((index * 7) % 5) * 0.27)
-                    let fade = max(0.15, 0.78 - Double(trail) * 0.13)
-                    let colors = TypeTideTheme.brandColors
-                    let color = colors[index % colors.count].opacity(fade)
-                    graphics.fill(
-                        Path(ellipseIn: CGRect(x: x - radius, y: y - radius,
-                                              width: radius * 2, height: radius * 2)),
-                        with: .color(color)
-                    )
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(width: Theme.Control.minimumHitSize, height: Theme.Control.minimumHitSize)
+            .background(.primary.opacity(configuration.isPressed ? 0.18 : hovering && isEnabled ? 0.09 : 0),
+                        in: .circle)
+            .contentShape(.circle)
+            .opacity(isEnabled ? 1 : 0.35)
+            .onHover { hovering = $0 }
+    }
+}
+
+/// System bordered styles turn gray here because the panel is usually not the active window.
+private struct PopupCapsuleButtonStyle: ButtonStyle {
+    let isProminent: Bool
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 10)
+            .frame(height: 24)
+            .foregroundStyle(isProminent ? Color.white : .primary)
+            .background {
+                if isProminent {
+                    Capsule().fill(Theme.accent)
+                        .brightness(configuration.isPressed ? -0.12 : hovering && isEnabled ? -0.05 : 0)
+                } else {
+                    Capsule().fill(.primary.opacity(configuration.isPressed ? 0.24 : hovering && isEnabled ? 0.16 : 0.1))
                 }
             }
-        }
-        .mask(
-            LinearGradient(colors: [.clear, .white, .white, .clear],
-                           startPoint: .leading, endPoint: .trailing)
-        )
+            .contentShape(.capsule)
+            .opacity(isEnabled ? 1 : 0.4)
+            .onHover { hovering = $0 }
     }
 }

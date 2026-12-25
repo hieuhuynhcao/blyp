@@ -133,6 +133,19 @@ enum RewriteStyle: String, CaseIterable, Identifiable {
     }
 }
 
+enum PopupStyle: String, CaseIterable, Identifiable {
+    case glass
+    case minimal
+
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .glass: return "Liquid Glass"
+        case .minimal: return "Minimal"
+        }
+    }
+}
+
 /// 全局设置。非 View 代码用静态访问；View 用 @AppStorage 直接绑定同名 key。
 enum AppSettings {
     static let defaultReadShortcut = KeyboardShortcutPreference(keyCode: 2, modifiers: [.option])
@@ -165,6 +178,10 @@ enum AppSettings {
         static let selectionTrigger = "selectionTrigger"
         static let rewritePreview = "rewritePreview"
         static let rewriteStyle = "rewriteStyle"
+        static let popupStyle = "popupStyle"
+        static let popupSheetOpacity = "popupSheetOpacity"
+        static let popupFontSize = "popupFontSize"
+        static let popupSize = "popupSize"
         static let skipApps = "appSkipList"
         static let hasCompletedFirstLaunch = "hasCompletedFirstLaunch"
     }
@@ -257,6 +274,24 @@ enum AppSettings {
         get { RewriteStyle(rawValue: d.string(forKey: Keys.rewriteStyle) ?? "") ?? .faithful }
         set { d.set(newValue.rawValue, forKey: Keys.rewriteStyle) }
     }
+    // MARK: Popup
+    static var popupStyle: PopupStyle {
+        PopupStyle(rawValue: d.string(forKey: Keys.popupStyle) ?? "") ?? .glass
+    }
+    static var popupFontSize: Double {
+        let stored = d.object(forKey: Keys.popupFontSize) as? Double ?? Theme.Popup.defaultFontSize
+        return min(max(stored, Theme.Popup.fontSizes.lowerBound), Theme.Popup.fontSizes.upperBound)
+    }
+    /// Size the user dragged the popup to; nil means it follows its content.
+    static var popupSize: NSSize? {
+        get {
+            guard let stored = d.string(forKey: Keys.popupSize) else { return nil }
+            let size = NSSizeFromString(stored)
+            return size.width > 0 && size.height > 0 ? size : nil
+        }
+        set { d.set(newValue.map(NSStringFromSize), forKey: Keys.popupSize) }
+    }
+
     /// 跳过列表兼容现有逗号分隔存储；匹配应用名、bundle id 或 .app 名称。
     static var skipApps: [String] {
         d.string(forKey: Keys.skipApps)?

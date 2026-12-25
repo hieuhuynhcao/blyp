@@ -93,8 +93,8 @@ final class TriggerController {
             case .icon:
                 // 图标贴合选区：优先用选区屏幕矩形，拿不到再退回鼠标点
                 let anchor = PopupPositioner.anchorRect(element: element, range: range)
-                SelectionIconWindow.shared.show(near: anchor, fallback: location) {
-                    self.presentRead(text: text, element: element, range: range)
+                SelectionIconWindow.shared.show(near: anchor, fallback: location) { iconFrame in
+                    self.presentRead(text: text, element: element, range: range, expandingFrom: iconFrame)
                 }
             case .auto:
                 self.presentRead(text: text, element: element, range: range)
@@ -141,18 +141,19 @@ final class TriggerController {
 
     /// 显示读翻译弹窗并流式填充（供快捷键 / 图标 / 自动模式共用）。
     func presentRead(text: String, element: AXUIElement?, range: CFRange?, targetOverride: Language? = nil,
-                     dismissOnInteraction: Bool = true) {
+                     dismissOnInteraction: Bool = true, expandingFrom iconFrame: NSRect? = nil) {
         let anchor = PopupPositioner.anchorRect(element: element, range: range)
         let dir = targetOverride.map { (from: Language.detect(in: text), to: $0) }
             ?? resolveDirection(text: text, mode: AppSettings.readDirection, isWrite: false)
         let model = PopupController.shared.show(original: text, target: dir.to, anchor: anchor,
-                                                onReplace: nil, dismissOnInteraction: dismissOnInteraction)
+                                                onReplace: nil, dismissOnInteraction: dismissOnInteraction,
+                                                expandingFrom: iconFrame)
+        let sourceApp = NSWorkspace.shared.frontmostApplication
         model.onDismiss = { [weak self] in self?.streamTask?.cancel() }
-        model.onReplace = { [weak model] in
-            guard let model, !model.translation.isEmpty else { return }
+        model.onReplace = { [weak self, weak model] in
+            guard let self, let model, !model.translation.isEmpty else { return }
             Task { @MainActor in
-                PopupController.shared.close()
-                await TextReplacer.replace(with: model.translation, selectAll: false)
+                await self.replaceFromPopup(model.translation, selectAll: false, in: sourceApp)
             }
         }
         model.onRetarget = { [weak self, weak model] newTarget in
@@ -163,6 +164,24 @@ final class TriggerController {
         }
         runTranslationStream(text: text, from: dir.from, to: dir.to,
                              style: .faithful, into: model)
+    }
+
+    /// Close the popup and paste into the app the text came from.
+    /// A pinned popup can outlive an app switch, so never paste into whatever is in front now.
+    private func replaceFromPopup(_ text: String, selectAll: Bool, in app: NSRunningApplication?) async {
+        if let app, NSWorkspace.shared.frontmostApplication != app {
+            app.activate()
+            try? await Task.sleep(for: .milliseconds(200))
+            guard NSWorkspace.shared.frontmostApplication == app else {
+                NSSound.beep()
+                return
+            }
+        }
+        let hadKeys = PopupController.shared.isKey
+        PopupController.shared.close()
+        // Key focus returns to the source app a moment after the panel leaves the screen.
+        if hadKeys { try? await Task.sleep(for: .milliseconds(80)) }
+        await TextReplacer.replace(with: text, selectAll: selectAll)
     }
 
     // MARK: - 方向决策与共用流式
@@ -188,19 +207,20 @@ final class TriggerController {
         }
         model.resetTranslation()
         streamTask = Task { @MainActor in
+            let output = StreamCoalescer { model.appendTranslation($0) }
             do {
                 for try await delta in TranslationService.shared.stream(text: text, from: from, to: to, style: style) {
-                    if Task.isCancelled { return }
-                    model.appendTranslation(delta)
+                    if Task.isCancelled { break }
+                    output.add(delta)
                 }
+                // A cancelled request must not touch the popup: a newer one may own it.
+                guard !Task.isCancelled else { return output.cancel() }
+                output.finish()
                 model.finishTranslation()
-                if model.translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    model.failTranslation("No translation returned")
-                } else {
-                    try? await Task.sleep(for: .milliseconds(420))
-                    if !Task.isCancelled { model.finishTide() }
-                }
+                if model.phase == .failed { model.failTranslation("No translation returned") }
             } catch {
+                output.cancel()
+                guard !Task.isCancelled else { return }
                 model.failTranslation((error as? TranslationError)?.errorDescription ?? error.localizedDescription)
             }
         }
@@ -238,14 +258,14 @@ final class TriggerController {
                 // 先预览：弹窗显示译文 + Replace 按钮（顶部可改目标语言）
                 let anchor = PopupPositioner.anchorRect(element: cap.element, range: cap.selectedRange)
                 let model = PopupController.shared.show(original: cap.text, target: dir.to, anchor: anchor, onReplace: nil)
+                let sourceApp = NSWorkspace.shared.frontmostApplication
                 model.onDismiss = { [weak self] in self?.streamTask?.cancel() }
                 model.onReplace = { [weak self, weak model] in
                     guard let self, self.isCurrentRewrite(requestID),
                           let model, !model.translation.isEmpty else { return }
                     Task { @MainActor in
                         guard self.isCurrentRewrite(requestID) else { return }
-                        PopupController.shared.close()
-                        await TextReplacer.replace(with: model.translation, selectAll: cap.isWholeField)
+                        await self.replaceFromPopup(model.translation, selectAll: cap.isWholeField, in: sourceApp)
                     }
                 }
                 model.onRetarget = { [weak self, weak model] newTarget in

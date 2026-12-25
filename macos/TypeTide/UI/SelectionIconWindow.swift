@@ -16,11 +16,11 @@ final class SelectionIconWindow {
     private var panel: NSPanel?
     private var dismissMonitor: Any?
     private var autoHideTask: Task<Void, Never>?
-    private let size: CGFloat = 28
+    private let size = Theme.Popup.iconSize
 
     /// 贴合选区显示图标：放在选区右端外侧、垂直居中。
     /// 选区矩形无效（退化为兜底点）时落在 fallback 鼠标点旁。
-    func show(near selectionRect: NSRect, fallback: NSPoint, onTap: @escaping () -> Void) {
+    func show(near selectionRect: NSRect, fallback: NSPoint, onTap: @escaping (NSRect) -> Void) {
         // anchorRect 在拿不到 AX 边界时返回宽度≈1 的兜底矩形 → 用鼠标点
         let usable = selectionRect.width > 2 && selectionRect.height > 2
         let origin: NSPoint
@@ -33,11 +33,11 @@ final class SelectionIconWindow {
     }
 
     /// 在某点附近显示图标；点击执行 onTap。
-    func show(at point: NSPoint, onTap: @escaping () -> Void) {
+    func show(at point: NSPoint, onTap: @escaping (NSRect) -> Void) {
         show(atOrigin: NSPoint(x: point.x + 6, y: point.y - size - 6), onTap: onTap)
     }
 
-    private func show(atOrigin origin: NSPoint, onTap: @escaping () -> Void) {
+    private func show(atOrigin origin: NSPoint, onTap: @escaping (NSRect) -> Void) {
         hide()
 
         var frame = NSRect(x: origin.x, y: origin.y, width: size, height: size)
@@ -56,10 +56,10 @@ final class SelectionIconWindow {
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.contentView = NSHostingView(rootView: SelectionIconView {
-            onTap()
+        panel.contentView = PopupSurface.wrap(NSHostingView(rootView: SelectionIconView { [frame] in
+            onTap(frame)
             Task { @MainActor in SelectionIconWindow.shared.hide() }
-        })
+        }), cornerRadius: size / 2)
         panel.orderFrontRegardless()
         self.panel = panel
 
@@ -86,25 +86,22 @@ final class SelectionIconWindow {
 private struct SelectionIconView: View {
     let action: () -> Void
     @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
             Image(nsImage: BrandIcon.templateImage)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 17, height: 17)
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(
-                    RoundedRectangle(cornerRadius: TypeTideTheme.Radius.control)
-                        .fill(TypeTideTheme.accent.opacity(hovering ? 1.0 : 0.92))
-                )
+                .frame(width: 16, height: 16)
+                .foregroundStyle(hovering ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.primary))
+                .frame(width: Theme.Popup.iconSize, height: Theme.Popup.iconSize)
+                .background(AppSettings.popupStyle == .minimal ? Color(nsColor: .windowBackgroundColor) : .clear,
+                            in: .circle)
+                .overlay { Circle().strokeBorder(.primary.opacity(0.15), lineWidth: 0.5) }
+                .contentShape(.circle)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .scaleEffect(hovering && !reduceMotion ? 1.06 : 1)
-        .animation(.easeOut(duration: reduceMotion ? 0 : 0.12), value: hovering)
         .help("Translate selection")
         .accessibilityLabel("Translate selected text")
         .accessibilityHint("Opens the Blyp translation popup")

@@ -1,9 +1,10 @@
+import AppKit
 import SwiftUI
 
-/// Shared visual language for TypeTide surfaces.
+/// The single set of visual tokens for Blyp surfaces.
 /// Platform-native controls keep their native appearance; these tokens align
 /// brand, spacing, status and custom chrome across the app.
-enum TypeTideTheme {
+enum Theme {
     static let accent = Color(red: 0x7C / 255, green: 0x5C / 255, blue: 0xFF / 255)
     /// Icon gradient, for small highlights only (translating, selected); never behind text.
     static let brandColors: [Color] = [
@@ -31,18 +32,46 @@ enum TypeTideTheme {
     enum Radius {
         static let control: CGFloat = 8
         static let card: CGFloat = 10
-        static let popup: CGFloat = 12
     }
 
     enum Control {
         static let compactHeight: CGFloat = 28
         static let minimumHitSize: CGFloat = 28
-        static let popupWidth: CGFloat = 400
-        static let popupMaxHeight: CGFloat = 420
+    }
+
+    /// Translation popup and floating icon.
+    enum Popup {
+        static let cornerRadius: CGFloat = 22
+        static let inset: CGFloat = 8
+        /// Concentric with the glass frame.
+        static let sheetRadius = cornerRadius - inset
+        static let headerHeight: CGFloat = 40
+        static let footerHeight: CGFloat = 44
+        static let textInset = NSSize(width: 12, height: 10)
+        static let iconSize: CGFloat = 32
+
+        static let motion: TimeInterval = 0.2
+        static let fontSizes: ClosedRange<Double> = 12...22
+        static let defaultFontSize = 14.0
+        /// Below 0.72 the text can drop under 4.5:1 on a worst-case background (see PopupThemeTests).
+        static let sheetOpacities: ClosedRange<Double> = 0.72...1
+        static let defaultSheetOpacity = 0.88
+
+        // Opaque colors, so contrast depends only on the sheet opacity.
+        static let sheet = dynamic(light: 1, dark: 0.11)
+        static let text = dynamic(light: 0.1, dark: 0.95)
+        static let secondaryText = dynamic(light: 0.24, dark: 0.85)
+
+        private static func dynamic(light: CGFloat, dark: CGFloat) -> NSColor {
+            NSColor(name: nil) { appearance in
+                let white = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+                return NSColor(srgbRed: white, green: white, blue: white, alpha: 1)
+            }
+        }
     }
 }
 
-enum TypeTideStatusStyle {
+enum StatusStyle {
     case success
     case warning
     case error
@@ -50,9 +79,9 @@ enum TypeTideStatusStyle {
 
     var color: Color {
         switch self {
-        case .success: TypeTideTheme.success
-        case .warning: TypeTideTheme.warning
-        case .error: TypeTideTheme.danger
+        case .success: Theme.success
+        case .warning: Theme.warning
+        case .error: Theme.danger
         case .neutral: .secondary
         }
     }

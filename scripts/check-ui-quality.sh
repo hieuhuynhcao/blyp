@@ -10,7 +10,7 @@ fail() {
 }
 
 # Keep the shared brand accent aligned across SwiftUI and Win32.
-rg -q '0x7C / 255.*0x5C / 255.*0xFF / 255' macos/TypeTide/Config/TypeTideTheme.swift \
+rg -q '0x7C / 255.*0x5C / 255.*0xFF / 255' macos/TypeTide/Config/Theme.swift \
     || fail "macOS brand accent token changed unexpectedly"
 rg -q 'Accent = RGB\(0x7C, 0x5C, 0xFF\)' windows/src/UITheme.h \
     || fail "Windows brand accent token changed unexpectedly"

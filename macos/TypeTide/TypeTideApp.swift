@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         TriggerController.shared.start()
 
 #if DEBUG
-        startTideDemoIfRequested()
+        PopupDemo.runIfRequested()
 #endif
 
         // 首次启动：打开设置窗口，让用户立刻看到界面并完成配置
@@ -166,32 +166,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func quitApp() { NSApp.terminate(nil) }
 
     func menuWillOpen(_ menu: NSMenu) { rebuildStatusMenu() }
-
-#if DEBUG
-    /// README/开发演示入口：使用真实弹窗和真实动画状态机，不触碰用户选区或剪贴板。
-    private func startTideDemoIfRequested() {
-        guard ProcessInfo.processInfo.arguments.contains("--demo-tide") else { return }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
-            let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-            let anchor = NSRect(x: visible.midX - 190, y: visible.midY + 90, width: 380, height: 24)
-            let model = PopupController.shared.show(
-                original: "你好世界，今天天气很好。",
-                target: .english,
-                anchor: anchor,
-                onReplace: {},
-                dismissOnInteraction: false
-            )
-
-            try? await Task.sleep(for: .milliseconds(650))
-            for chunk in ["Hello", " world.", " The weather", " is lovely", " today."] {
-                model.appendTranslation(chunk)
-                try? await Task.sleep(for: .milliseconds(280))
-            }
-            model.finishTranslation()
-            try? await Task.sleep(for: .milliseconds(420))
-            model.finishTide()
-        }
-    }
-#endif
 }

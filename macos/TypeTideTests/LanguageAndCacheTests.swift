@@ -16,27 +16,24 @@ final class LanguageAndCacheTests: XCTestCase {
     }
 
     @MainActor
-    func testTideStateTracksStreamingLifecycle() {
+    func testPopupStateTracksStreamingLifecycle() {
         let model = TranslationPopupModel(original: "你好", target: .english)
-        XCTAssertEqual(model.tidePhase, .waiting)
+        XCTAssertEqual(model.phase, .waiting)
 
         model.appendTranslation("Hel")
         XCTAssertEqual(model.translation, "Hel")
-        XCTAssertEqual(model.tidePhase, .flowing)
+        XCTAssertEqual(model.phase, .flowing)
 
         model.appendTranslation("lo")
         model.finishTranslation()
-        XCTAssertEqual(model.tidePhase, .settling)
-
-        model.finishTide()
-        XCTAssertEqual(model.tidePhase, .complete)
+        XCTAssertEqual(model.phase, .complete)
 
         model.resetTranslation()
-        XCTAssertEqual(model.tidePhase, .waiting)
+        XCTAssertEqual(model.phase, .waiting)
         XCTAssertTrue(model.translation.isEmpty)
 
         model.failTranslation("offline")
-        XCTAssertEqual(model.tidePhase, .failed)
+        XCTAssertEqual(model.phase, .failed)
         XCTAssertEqual(model.errorText, "offline")
     }
 

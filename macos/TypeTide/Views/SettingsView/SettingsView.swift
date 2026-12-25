@@ -41,6 +41,8 @@ struct SettingsView: View {
                     GeneralSettingsView()
                 case .behavior:
                     BehaviorSettingsView()
+                case .appearance:
+                    AppearanceSettingsView()
                 case .backend:
                     BackendSettingsView()
                 case .language:

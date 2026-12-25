@@ -33,7 +33,7 @@ struct FirstLaunchView: View {
 
                 HStack(spacing: 10) {
                     ProgressView(value: Double(completedSteps), total: 3)
-                        .tint(TypeTideTheme.accent)
+                        .tint(Theme.accent)
                     Text("\(completedSteps) of 3 complete")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -134,11 +134,11 @@ struct FirstLaunchView: View {
     ) -> some View {
         HStack(alignment: .top, spacing: 14) {
             ZStack {
-                Circle().fill(ready ? TypeTideTheme.success : TypeTideTheme.accentSoft)
+                Circle().fill(ready ? Theme.success : Theme.accentSoft)
                 if ready {
                     Image(systemName: "checkmark").foregroundStyle(.white)
                 } else {
-                    Text("\(step)").font(.callout.bold()).foregroundStyle(TypeTideTheme.accent)
+                    Text("\(step)").font(.callout.bold()).foregroundStyle(Theme.accent)
                 }
             }
             .frame(width: 30, height: 30)
@@ -153,7 +153,7 @@ struct FirstLaunchView: View {
                 .fixedSize()
         }
         .padding(14)
-        .background(.quaternary, in: .rect(cornerRadius: TypeTideTheme.Radius.card))
+        .background(.quaternary, in: .rect(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .contain)
     }
 

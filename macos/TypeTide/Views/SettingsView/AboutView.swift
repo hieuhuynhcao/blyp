@@ -18,7 +18,7 @@ struct AboutView: View {
     }
 
     var body: some View {
-        VStack(spacing: TypeTideTheme.Spacing.large) {
+        VStack(spacing: Theme.Spacing.large) {
             Spacer()
 
             // App Icon
@@ -54,7 +54,7 @@ struct AboutView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .tint(TypeTideTheme.accent)
+        .tint(Theme.accent)
         .navigationTitle("About")
     }
 }
