@@ -13,6 +13,8 @@ struct BehaviorSettingsView: View {
     @AppStorage(AppSettings.Keys.rewritePreview) private var rewritePreview = false
     @AppStorage(AppSettings.Keys.rewriteStyle) private var rewriteStyleRaw = RewriteStyle.faithful.rawValue
 
+    @AppStorage(AppSettings.Keys.keepsFormatting) private var keepsFormatting = true
+
     var body: some View {
         Form {
             Section {
@@ -29,6 +31,15 @@ struct BehaviorSettingsView: View {
             } header: {
                 SettingsSectionHeader(symbol: "text.viewfinder", color: .blue,
                                       title: "Selection translation", subtitle: "Choose what happens after selecting text")
+            }
+
+            Section {
+                Toggle("Keep formatting", isOn: $keepsFormatting)
+                SettingsNote(text: keepsFormatting
+                             ? "Keeps paragraphs, lists, headings, tables, bold, italic and links. To read them, Blyp briefly copies your selection with ⌘C, then restores your clipboard. Code and URLs aren’t translated."
+                             : "Blyp reads and pastes plain text only.")
+            } header: {
+                SettingsSectionHeader(symbol: "textformat", color: .indigo, title: "Formatting")
             }
 
             Section {

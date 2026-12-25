@@ -17,11 +17,11 @@ enum TextReplacer {
     /// 用译文替换。selectAll=true 时先 ⌘A 全选（整框改写），否则直接粘到当前选区。
     @MainActor
     @discardableResult
-    static func replace(with text: String, selectAll: Bool) async -> Bool {
+    static func replace(with text: FormattedText, selectAll: Bool) async -> Bool {
         let start = ContinuousClock.now
 #if DEBUG
         if let replacementOverride {
-            await replacementOverride(text, selectAll)
+            await replacementOverride(text.plain, selectAll)
             recordReplacement(outcome: "success", start: start)
             return true
         }
@@ -29,26 +29,26 @@ enum TextReplacer {
         let pb = NSPasteboard.general
         let saved = PasteboardHelper.snapshot()
 
-        pb.clearContents()
-        pb.setString(text, forType: .string)
+        text.write(to: pb)
+        let changeCount = pb.changeCount
 
         if selectAll {
             guard Keyboard.press(Keyboard.aKey, command: true) else {
-                PasteboardHelper.restore(saved)
+                PasteboardHelper.restore(saved, ifUnchangedSince: changeCount)
                 recordReplacement(outcome: "failure", start: start)
                 return false
             }
             try? await Task.sleep(nanoseconds: 40_000_000)
         }
         guard Keyboard.press(Keyboard.vKey, command: true) else {
-            PasteboardHelper.restore(saved)
+            PasteboardHelper.restore(saved, ifUnchangedSince: changeCount)
             recordReplacement(outcome: "failure", start: start)
             return false
         }
 
         // 等粘贴完成再还原剪贴板，避免还原把待粘贴内容覆盖掉
         try? await Task.sleep(nanoseconds: 150_000_000)
-        PasteboardHelper.restore(saved)
+        PasteboardHelper.restore(saved, ifUnchangedSince: changeCount)
         recordReplacement(outcome: "success", start: start)
         return true
     }

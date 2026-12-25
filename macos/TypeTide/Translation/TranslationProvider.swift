@@ -46,7 +46,7 @@ enum TranslationError: LocalizedError {
 
 /// 一次翻译请求
 struct TranslationRequest {
-    let text: String
+    var text: String
     /// 源语言；nil 表示让模型自动判断
     let source: Language?
     let target: Language
@@ -57,6 +57,8 @@ struct TranslationRequest {
     var boundary = TranslationPrompt.makeBoundary()
     /// The previous reply looked like an answer or was cut short.
     var isRetry = false
+    /// Extra fixed rules when the text carries Markdown or placeholders.
+    var formatRules: String?
 }
 
 /// What a translation stream reports.
@@ -64,6 +66,8 @@ enum TranslationEvent: Equatable {
     case delta(String)
     /// Discard everything received so far; a new attempt or a cleaned result follows.
     case reset
+    /// The complete text so far, replacing everything received before.
+    case replace(String)
     /// The result still looks wrong after a retry. It is shown, never used silently.
     case warning(String)
 }
@@ -74,6 +78,8 @@ protocol TranslationProvider {
     var cacheIdentity: String { get }
     /// False for engines that aren't LLMs: prompts and answer checks don't apply.
     var usesPrompt: Bool { get }
+    /// Translate separate pieces of one text, in order.
+    func translate(_ requests: [TranslationRequest]) async throws -> [String]
     /// 返回译文增量（流式）。调用方负责拼接。
     func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error>
 }
@@ -81,4 +87,19 @@ protocol TranslationProvider {
 extension TranslationProvider {
     var cacheIdentity: String { id }
     var usesPrompt: Bool { true }
+
+    func translate(_ requests: [TranslationRequest]) async throws -> [String] {
+        try await withThrowingTaskGroup(of: (Int, String).self) { group in
+            for (index, request) in requests.enumerated() {
+                group.addTask { @MainActor in
+                    var full = ""
+                    for try await delta in stream(request) { full += delta }
+                    return (index, TranslationPrompt.removingTags(full, boundary: request.boundary))
+                }
+            }
+            var results = Array(repeating: "", count: requests.count)
+            for try await (index, text) in group { results[index] = text }
+            return results
+        }
+    }
 }

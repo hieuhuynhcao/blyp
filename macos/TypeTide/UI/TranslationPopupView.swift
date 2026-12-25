@@ -20,6 +20,8 @@ final class TranslationPopupModel: ObservableObject {
 
     @Published var original: String
     @Published var translation: String = ""
+    /// `translation` is Markdown because the source had formatting.
+    @Published var isMarkdown = false
     @Published var errorText: String?
     @Published private(set) var phase: Phase = .waiting
     /// 当前目标语言（弹窗顶部可改选，触发 onRetarget 重新翻译）
@@ -33,7 +35,7 @@ final class TranslationPopupModel: ObservableObject {
     @Published var warning: String?
 
     /// 复制译文
-    var onCopy: (() -> Void)?
+    var onCopy: ((_ plainOnly: Bool) -> Void)?
     /// 替换原文（读模式可选；为 nil 时不显示）
     var onReplace: (() -> Void)?
     /// 用户在弹窗里改选目标语言时回调（按新目标重新翻译）
@@ -44,6 +46,7 @@ final class TranslationPopupModel: ObservableObject {
     /// 弹窗关闭时取消仍在进行的请求
     var onDismiss: (() -> Void)?
 
+    var result: FormattedText { .init(string: translation, isMarkdown: isMarkdown) }
     var isTranslating: Bool { phase == .waiting || phase == .flowing }
 
     init(original: String, target: Language) {
@@ -61,6 +64,12 @@ final class TranslationPopupModel: ObservableObject {
     func appendTranslation(_ delta: String) {
         guard !delta.isEmpty else { return }
         translation += delta
+        phase = .flowing
+    }
+
+    func setTranslation(_ text: String) {
+        guard !text.isEmpty else { return }
+        translation = text
         phase = .flowing
     }
 
@@ -211,6 +220,9 @@ struct TranslationPopupView: View {
 
     private var moreMenu: some View {
         Menu {
+            Button("Copy as Plain Text") { model.onCopy?(true) }
+                .disabled(model.phase != .complete)
+            Divider()
             Button("Automatic Size") { PopupController.shared.useAutomaticSize() }
                 .disabled(AppSettings.popupSize == nil)
             Divider()
@@ -263,7 +275,7 @@ struct TranslationPopupView: View {
                 let waiting = model.translation.isEmpty
                 VStack(spacing: 0) {
                     if let warning = model.warning { warningBanner(warning) }
-                    TranslationTextView(text: waiting ? model.original : model.translation,
+                    TranslationTextView(text: waiting ? .init(string: model.original) : model.result,
                                         fontSize: fontSize,
                                         color: waiting ? Theme.Popup.secondaryText : Theme.Popup.text,
                                         label: waiting ? "Original text, translating" : "Translation")
@@ -325,7 +337,7 @@ struct TranslationPopupView: View {
             } else {
                 HStack(spacing: 8) {
                     Button {
-                        model.onCopy?()
+                        model.onCopy?(false)
                         copied = true
                         Task { @MainActor in
                             try? await Task.sleep(for: .seconds(1.2))

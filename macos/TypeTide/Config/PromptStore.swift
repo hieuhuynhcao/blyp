@@ -6,6 +6,22 @@ nonisolated struct PromptTemplate: Codable, Identifiable, Hashable, Sendable {
     let id: String
     var name: String
     var instructions: String
+    /// The reply has something after the translation, such as a word list. Without this, extra
+    /// text counts as a structure error when formatting is kept.
+    var addsNotes = false
+
+    init(id: String, name: String, instructions: String, addsNotes: Bool = false) {
+        (self.id, self.name, self.instructions, self.addsNotes) = (id, name, instructions, addsNotes)
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        instructions = try values.decode(String.self, forKey: .instructions)
+        // Prompts saved before this setting existed.
+        addsNotes = try values.decodeIfPresent(Bool.self, forKey: .addsNotes) ?? (id == "learning")
+    }
 
     var isBuiltIn: Bool { Self.builtIns.contains { $0.id == id } }
 
@@ -19,7 +35,7 @@ nonisolated struct PromptTemplate: Codable, Identifiable, Hashable, Sendable {
     static let learning = PromptTemplate(id: "learning", name: "Học tiếng Anh", instructions: """
         First write the complete translation in {{target_lang}}.
         Then leave one empty line and add a short list of up to 8 difficult English words or phrases from the English side, one per line, as: - word: short meaning in the other language of the pair {{source_lang}} / {{target_lang}}.
-        """)
+        """, addsNotes: true)
     static let builtIns = [general, technical, learning]
 }
 
@@ -69,7 +85,7 @@ final class PromptStore: ObservableObject {
     func duplicate(_ template: PromptTemplate) {
         guard let index = templates.firstIndex(where: { $0.id == template.id }) else { return }
         templates.insert(.init(id: UUID().uuidString, name: "\(template.name) (copy)",
-                               instructions: template.instructions), at: index + 1)
+                               instructions: template.instructions, addsNotes: template.addsNotes), at: index + 1)
         persist()
     }
 

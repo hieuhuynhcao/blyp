@@ -178,6 +178,7 @@ enum AppSettings {
         static let selectionTrigger = "selectionTrigger"
         static let rewritePreview = "rewritePreview"
         static let rewriteStyle = "rewriteStyle"
+        nonisolated static let keepsFormatting = "keepsFormatting"
         static let popupStyle = "popupStyle"
         static let popupSheetOpacity = "popupSheetOpacity"
         static let popupFontSize = "popupFontSize"
@@ -274,6 +275,9 @@ enum AppSettings {
         get { RewriteStyle(rawValue: d.string(forKey: Keys.rewriteStyle) ?? "") ?? .faithful }
         set { d.set(newValue.rawValue, forKey: Keys.rewriteStyle) }
     }
+    /// Keep lists, headings, tables and styles. Off: plain text in and out, as in TypeTide.
+    nonisolated static var keepsFormatting: Bool { UserDefaults.standard.object(forKey: Keys.keepsFormatting) as? Bool ?? true }
+
     // MARK: Popup
     static var popupStyle: PopupStyle {
         PopupStyle(rawValue: d.string(forKey: Keys.popupStyle) ?? "") ?? .glass

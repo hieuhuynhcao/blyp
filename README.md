@@ -7,7 +7,19 @@ App dịch cá nhân trên thanh menu macOS: bôi đen chữ ở app bất kỳ 
 - Ngôn ngữ mặc định: Anh ↔ Việt.
 - Dịch bằng Apple Translation (mặc định, chạy trên máy), Ollama, hoặc API tương thích OpenAI.
 - Prompt tự chỉnh cho Ollama và API (Settings → Prompts), đổi nhanh ngay trong bảng dịch.
+- Giữ đoạn, danh sách, tiêu đề, bảng, đậm/nghiêng và link khi dịch, copy và thay chữ. Tắt được trong Settings → Behavior → Keep formatting.
 - Phím tắt mặc định: ⌥D để dịch, ⌥R để viết lại tại chỗ.
+
+## Tương thích định dạng
+
+| App | Đọc | Thay chữ (Replace) |
+|---|---|---|
+| Notes | chưa thử | chưa thử |
+| Word | chưa thử | chưa thử |
+| Brave | chưa thử | chưa thử |
+| Google Docs | chưa thử | chưa thử |
+| Claude | chưa thử | chưa thử |
+| VS Code | chưa thử (thiết kế: chữ thuần) | chưa thử |
 
 ## Build và test
 

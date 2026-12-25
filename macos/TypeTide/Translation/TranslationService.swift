@@ -33,13 +33,19 @@ final class TranslationService {
 
     /// 流式翻译。命中缓存时一次性 yield 全文；否则边流边累积，结束后写缓存。
     /// A reply that looks like an answer or is badly cut short is retried once, then flagged and not cached.
-    func stream(text: String, from: Language?, to: Language, style: RewriteStyle = .faithful,
+    /// With a `document` the events carry Markdown (see `FormattedText`), otherwise plain text.
+    /// If a reply loses the source's structure, the text is translated piece by piece and code keeps the structure.
+    func stream(text: String, document: RichDocument? = nil, from: Language?, to: Language, style: RewriteStyle = .faithful,
                 prompt: PromptTemplate = .general, useCache: Bool = true) -> AsyncThrowingStream<TranslationEvent, Error> {
         let provider = currentProvider()
+        let prepared = document.map(PreparedText.init(document:))
+            ?? (AppSettings.keepsFormatting ? PreparedText(text: text) : nil)
         let cacheKey = TranslationCache.shared.key(backend: provider.cacheIdentity,
                                                    prompt: provider.usesPrompt ? prompt : nil,
-                                                   from: from, to: to, style: style, format: "plain", text: text)
+                                                   from: from, to: to, style: style, format: prepared?.format ?? "plain",
+                                                   text: prepared?.identity ?? text)
         let characterCount = text.count
+        let source = prepared?.request ?? text
 
         return AsyncThrowingStream { continuation in
             let start = ContinuousClock.now
@@ -52,42 +58,75 @@ final class TranslationService {
             }
             let task = Task {
                 var firstToken: ContinuousClock.Instant?
+                var request = TranslationRequest(text: source, source: from, target: to, style: style, prompt: prompt)
+                if let prepared {
+                    request.formatRules = TranslationPrompt.formatRules(isMarkdown: prepared.isMarkdown,
+                                                                        hasPlaceholders: !prepared.placeholders.values.isEmpty)
+                }
+                /// The raw reply; what is shown meanwhile has code and links back in place.
                 @MainActor func attempt(isRetry: Bool) async throws -> String {
-                    let request = TranslationRequest(text: text, source: from, target: to, style: style,
-                                                     prompt: prompt, isRetry: isRetry)
-                    var full = ""
+                    var request = request
+                    request.isRetry = isRetry
+                    request.boundary = TranslationPrompt.makeBoundary()
+                    var full = "", restorer = prepared.map { StreamRestorer($0.placeholders) }
                     for try await delta in provider.stream(request) {
                         if firstToken == nil { firstToken = .now }
                         full += delta
-                        continuation.yield(.delta(delta))
+                        let shown = restorer?.add(delta) ?? delta
+                        if !shown.isEmpty { continuation.yield(.delta(shown)) }
                     }
+                    if let rest = restorer?.finish(), !rest.isEmpty { continuation.yield(.delta(rest)) }
                     try Task.checkCancellation()
                     let trimmed = full.trimmingCharacters(in: .whitespacesAndNewlines)
                     let cleaned = TranslationPrompt.removingTags(trimmed, boundary: request.boundary)
                     guard !cleaned.isEmpty else { throw TranslationError.empty }
-                    if cleaned != trimmed {
-                        continuation.yield(.reset)
-                        continuation.yield(.delta(cleaned))
-                    }
+                    if cleaned != trimmed { continuation.yield(.replace(prepared?.placeholders.restore(cleaned) ?? cleaned)) }
                     return cleaned
                 }
                 @MainActor func isSuspicious(_ output: String) -> Bool {
-                    provider.usesPrompt && OutputCheck.looksIncomplete(source: text, output: output)
+                    provider.usesPrompt && OutputCheck.looksIncomplete(source: source, output: output)
                 }
                 do {
-                    var result = try await attempt(isRetry: false)
-                    if isSuspicious(result) {
-                        continuation.yield(.reset)
-                        result = try await attempt(isRetry: true)
+                    var result = "", isIncomplete = false
+                    if let prepared, prepared.hasLayout, !provider.usesPrompt {
+                        result = try await Self.translatePieces(of: prepared, like: request, with: provider) {
+                            if firstToken == nil { firstToken = .now }
+                            continuation.yield(.replace($0))
+                        }.text
+                    } else {
+                        result = try await attempt(isRetry: false)
+                        if isSuspicious(result) {
+                            continuation.yield(.reset)
+                            result = try await attempt(isRetry: true)
+                        }
+                        isIncomplete = isSuspicious(result)
+                        if let prepared {
+                            let shown = prepared.placeholders.restore(result)
+                            if isIncomplete {
+                                result = shown
+                            } else if let accepted = prepared.accept(result, allowsNotes: prompt.addsNotes) {
+                                result = accepted
+                                if accepted != shown { continuation.yield(.replace(accepted)) }
+                            } else {
+                                let notes = prompt.addsNotes ? prepared.notes(in: result) : nil
+                                // A prompt that adds notes would add them to every piece.
+                                if prompt.addsNotes { request.prompt = .general }
+                                let pieces = try await Self.translatePieces(of: prepared, like: request, with: provider) {
+                                    continuation.yield(.replace($0))
+                                }
+                                result = pieces.text + (notes.map { "\n\n" + $0 } ?? "")
+                                isIncomplete = pieces.isIncomplete
+                                if notes != nil { continuation.yield(.replace(result)) }
+                            }
+                        }
                     }
-                    let failed = isSuspicious(result)
-                    if failed {
+                    if isIncomplete {
                         continuation.yield(.warning(TranslationError.incompleteMessage))
                     } else {
                         TranslationCache.shared.set(result, for: cacheKey)
                     }
                     continuation.finish()
-                    Self.recordTranslation(outcome: failed ? "incomplete" : "success", provider: provider.id, start: start,
+                    Self.recordTranslation(outcome: isIncomplete ? "incomplete" : "success", provider: provider.id, start: start,
                                            firstToken: firstToken, characterCount: characterCount)
                 } catch is CancellationError {
                     continuation.finish(throwing: CancellationError())
@@ -104,15 +143,69 @@ final class TranslationService {
         }
     }
 
+    /// Translate every line, block or cell on its own and put the results into the source's layout.
+    private static func translatePieces(of prepared: PreparedText, like base: TranslationRequest,
+                                        with provider: TranslationProvider,
+                                        progress: (String) -> Void) async throws -> (text: String, isIncomplete: Bool) {
+        let units = prepared.units
+        var results = units, isIncomplete = false
+        func translate(_ texts: [String], isRetry: Bool = false) async throws -> [String] {
+            try await provider.translate(texts.map { text in
+                var request = base
+                request.text = text
+                request.isRetry = isRetry
+                request.boundary = TranslationPrompt.makeBoundary()
+                return request
+            })
+        }
+        /// A usable translation of one unit, or nil.
+        func check(_ reply: String, for unit: String) -> String? {
+            guard let text = prepared.cleaned(reply, for: unit), !text.isEmpty,
+                  !provider.usesPrompt || !OutputCheck.looksIncomplete(source: unit, output: text) else { return nil }
+            return text
+        }
+
+        let pending = units.indices.filter { PreparedText.needsTranslation(units[$0]) }
+        // Models get a few pieces at a time so that progress shows; Apple takes them all at once.
+        let size = provider.usesPrompt ? 4 : max(pending.count, 1)
+        for start in stride(from: 0, to: pending.count, by: size) {
+            let batch = Array(pending[start..<min(start + size, pending.count)])
+            let replies = try await translate(batch.map { units[$0] })
+            for (index, reply) in zip(batch, replies) {
+                if let text = check(reply, for: units[index]) { results[index] = text; continue }
+                if provider.usesPrompt, let text = check(try await translate([units[index]], isRetry: true)[0], for: units[index]) {
+                    results[index] = text
+                    continue
+                }
+                // Translate around the placeholders, so that code and URLs survive whatever the engine does.
+                let segments = prepared.segments(units[index])
+                let words = segments.indices.filter { !segments[$0].isPlaceholder && PreparedText.needsTranslation(segments[$0].text) }
+                var texts = segments.map(\.text)
+                for (segment, reply) in zip(words, try await translate(words.map { segments[$0].text })) {
+                    let original = segments[segment].text
+                    let lead = original.prefix(while: \.isWhitespace), trail = original.reversed().prefix(while: \.isWhitespace)
+                    let core = reply.trimmingCharacters(in: .whitespacesAndNewlines).replacing(/\s*\n\s*/, with: " ")
+                    if !core.isEmpty { texts[segment] = lead + core + String(trail.reversed()) }
+                }
+                results[index] = texts.joined()
+                if provider.usesPrompt, OutputCheck.looksIncomplete(source: units[index], output: results[index]) { isIncomplete = true }
+            }
+            let done = start + size < pending.count ? pending[start + size] : units.count
+            progress(prepared.compose(Array(results.prefix(done))))
+        }
+        return (prepared.compose(results), isIncomplete)
+    }
+
     /// 一次性翻译（用于改写：需要完整结果再替换）。
     /// Throws `.incomplete` instead of returning a result that would silently replace the user's text.
-    func translateFully(text: String, from: Language?, to: Language, style: RewriteStyle = .faithful,
-                        prompt: PromptTemplate = .general) async throws -> String {
+    func translateFully(text: String, document: RichDocument? = nil, from: Language?, to: Language,
+                        style: RewriteStyle = .faithful, prompt: PromptTemplate = .general) async throws -> String {
         var full = ""
-        for try await event in stream(text: text, from: from, to: to, style: style, prompt: prompt) {
+        for try await event in stream(text: text, document: document, from: from, to: to, style: style, prompt: prompt) {
             switch event {
             case .delta(let delta): full += delta
             case .reset: full = ""
+            case .replace(let text): full = text
             case .warning: throw TranslationError.incomplete
             }
         }

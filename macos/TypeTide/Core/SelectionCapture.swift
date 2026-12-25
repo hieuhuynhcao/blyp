@@ -11,6 +11,8 @@ import AppKit
 /// 改写模式抓取的上下文
 struct RewriteCapture {
     let text: String
+    /// Structure of the text, when it was copied with formatting.
+    let document: RichDocument?
     /// true = 取的是整个输入框（替换时需先全选）；false = 取的是当前选区
     let isWholeField: Bool
     let element: AXUIElement?
@@ -43,24 +45,63 @@ enum SelectionCapture {
 
     // MARK: 读模式：拿到选中的文字
 
-    /// 读模式取词：AX 选区优先，兜底复制。返回 (文字, 元素, 选区range) 供定位。
+    struct Selection {
+        let text: String
+        let document: RichDocument?
+        let element: AXUIElement?
+        let range: CFRange?
+    }
+
+    /// 读模式取词。Only after a shortcut or a click: it may press ⌘C.
+    /// Keeping formatting needs a copy, because Accessibility gives plain text only.
     @MainActor
-    static func readSelection() async -> (text: String, element: AXUIElement?, range: CFRange?, method: CaptureMethod)? {
+    static func readSelection(keepsFormatting: Bool = AppSettings.keepsFormatting) async -> Selection? {
         let element = focusedElement()
-        if let element {
-            if let t = axSelectedText(element), !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                recordCapture(outcome: "success", method: .accessibility, characterCount: t.count)
-                return (t, element, axSelectedRange(element), .accessibility)
-            }
+        let role = element.flatMap { axString($0, kAXRoleAttribute) }
+        guard element.flatMap({ axString($0, kAXSubroleAttribute) }) != kAXSecureTextFieldSubrole else {
+            recordCapture(outcome: "failure", method: nil, characterCount: nil)
+            return nil
         }
-        if let copied = await copyViaPasteboard(),
-           !copied.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            recordCapture(outcome: "success", method: .clipboardFallback, characterCount: copied.count)
-            return (copied, element, element.flatMap { axSelectedRange($0) }, .clipboardFallback)
+        let range = element.flatMap { axSelectedRange($0) }
+        let selected = element.flatMap { axSelectedText($0) }.flatMap { isBlank($0) ? nil : $0 }
+        let canCopy = !isSelectionEmpty(role: role, range: range, selectedText: selected, value: element.flatMap { axValue($0) })
+
+        if canCopy, keepsFormatting || selected == nil,
+           let copied = await copyViaPasteboard(keepsFormatting: keepsFormatting), !isBlank(copied.text) {
+            recordCapture(outcome: "success", method: .clipboardFallback, characterCount: copied.text.count)
+            return Selection(text: copied.text, document: copied.document, element: element, range: range)
+        }
+        if let selected {
+            recordCapture(outcome: "success", method: .accessibility, characterCount: selected.count)
+            return Selection(text: selected, document: nil, element: element, range: range)
         }
         recordCapture(outcome: "failure", method: nil, characterCount: nil)
         return nil
     }
+
+    /// True only when Accessibility is sure nothing is selected; then ⌘C could copy a whole line in a code editor.
+    /// An editor that reports an empty value isn't telling the truth about its selection either.
+    static func isSelectionEmpty(role: String?, range: CFRange?, selectedText: String?, value: String?) -> Bool {
+        canSelectWholeField(role: role, subrole: nil) && range?.length == 0
+            && (selectedText ?? "").isEmpty && !(value ?? "").isEmpty
+    }
+
+    /// True only when the element clearly can't take a paste, such as the text of a web page.
+    static func isReadOnly(_ element: AXUIElement?) -> Bool {
+        guard let element else { return false }
+        func isSettable(_ attribute: String) -> Bool {
+            var settable: DarwinBoolean = false
+            return AXUIElementIsAttributeSettable(element, attribute as CFString, &settable) == .success && settable.boolValue
+        }
+        return isReadOnly(role: axString(element, kAXRoleAttribute),
+                          canSetText: isSettable(kAXValueAttribute) || isSettable(kAXSelectedTextAttribute))
+    }
+
+    static func isReadOnly(role: String?, canSetText: Bool) -> Bool {
+        !canSetText && ["AXWebArea", kAXStaticTextRole, kAXImageRole, "AXLink", "AXHeading"].contains(role)
+    }
+
+    private static func isBlank(_ text: String) -> Bool { text.allSatisfy(\.isWhitespace) }
 
     // MARK: 写模式：拿到选区或整个输入框
 
@@ -77,7 +118,7 @@ enum SelectionCapture {
             context.isProtected = subrole == kAXSecureTextFieldSubrole
             context.isEditable = canSelectWholeField(role: role, subrole: subrole)
         }
-        let capture = await captureForRewrite(context: context) { selectAll in
+        let capture = await captureForRewrite(context: context, prefersCopy: AppSettings.keepsFormatting) { selectAll in
             await copyViaPasteboard(selectAll: selectAll, element: context.element)
         }
         recordCapture(outcome: capture == nil ? "failure" : "success",
@@ -86,23 +127,35 @@ enum SelectionCapture {
     }
 
     @MainActor
-    static func captureForRewrite(context: RewriteCaptureContext,
-                                  copy: (Bool) async -> String?) async -> RewriteCapture? {
+    static func captureForRewrite(context: RewriteCaptureContext, prefersCopy: Bool = false,
+                                  copy: (Bool) async -> CapturedText?) async -> RewriteCapture? {
         guard !context.isProtected, !Task.isCancelled else { return nil }
-        func capture(_ text: String?, wholeField: Bool, method: CaptureMethod) -> RewriteCapture? {
-            guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            return RewriteCapture(text: text, isWholeField: wholeField, element: context.element,
+        func capture(_ captured: CapturedText?, wholeField: Bool, method: CaptureMethod) -> RewriteCapture? {
+            guard let captured, !isBlank(captured.text) else { return nil }
+            return RewriteCapture(text: captured.text, document: captured.document, isWholeField: wholeField, element: context.element,
                                   selectedRange: wholeField ? nil : context.selectedRange, method: method)
         }
+        let selectedText = context.selectedText.map { CapturedText(text: $0) }
+        let value = context.value.map { CapturedText(text: $0) }
+        if prefersCopy {
+            // Formatting needs a copy; plain Accessibility text below is the fallback.
+            if context.selectedRange?.length == 0 {
+                if context.isEditable, let whole = capture(await copy(true), wholeField: true, method: .clipboardFallback) { return whole }
+            } else if selectedText.map({ !isBlank($0.text) }) ?? false,
+                      let selected = capture(await copy(false), wholeField: false, method: .clipboardFallback) {
+                return selected
+            }
+            guard !Task.isCancelled else { return nil }
+        }
         if (context.selectedRange?.length ?? 1) > 0,
-           let selected = capture(context.selectedText, wholeField: false, method: .accessibility) {
+           let selected = capture(selectedText, wholeField: false, method: .accessibility) {
             return selected
         }
         // A known selection must never silently expand to the entire editor.
         if let range = context.selectedRange, range.length > 0 {
             return capture(await copy(false), wholeField: false, method: .clipboardFallback)
         }
-        if let whole = capture(context.value, wholeField: true, method: .accessibility) {
+        if let whole = capture(value, wholeField: true, method: .accessibility) {
             return whole
         }
         // Unknown AX selection information can still hide a user-selected range.
@@ -163,7 +216,8 @@ enum SelectionCapture {
     // MARK: - 模拟复制兜底
 
     @MainActor
-    static func copyViaPasteboard(selectAll: Bool = false, element: AXUIElement? = nil) async -> String? {
+    static func copyViaPasteboard(selectAll: Bool = false, element: AXUIElement? = nil,
+                                  keepsFormatting: Bool = AppSettings.keepsFormatting) async -> CapturedText? {
         let originalRange = element.flatMap { axSelectedRange($0) }
         let originalPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let hasFocus = {
@@ -185,14 +239,21 @@ enum SelectionCapture {
                 // Some web editors do not expose a restorable AX range.
                 Keyboard.press(Keyboard.rightArrowKey)
             })
-        return await copyViaPasteboard(selectAll: selectAll, pasteboard: .general, operations: operations)
+        return await copyViaPasteboard(selectAll: selectAll, pasteboard: .general, operations: operations,
+                                       keepsFormatting: keepsFormatting)
     }
 
     @MainActor
     static func copyViaPasteboard(selectAll: Bool, pasteboard: NSPasteboard,
-                                  operations: ClipboardCaptureOperations) async -> String? {
+                                  operations: ClipboardCaptureOperations,
+                                  keepsFormatting: Bool = true) async -> CapturedText? {
         let saved = PasteboardHelper.snapshot(from: pasteboard)
-        defer { PasteboardHelper.restore(saved, to: pasteboard) }
+        // Follows our own copy only: anything newer belongs to the user.
+        var ownCount = pasteboard.changeCount
+        let originalCount = ownCount
+        defer {
+            if ownCount != originalCount { PasteboardHelper.restore(saved, to: pasteboard, ifUnchangedSince: ownCount) }
+        }
         guard !Task.isCancelled, operations.hasFocus() else { return nil }
         if selectAll {
             guard operations.press(Keyboard.aKey) else { return nil }
@@ -204,10 +265,13 @@ enum SelectionCapture {
             let beforeCount = pasteboard.changeCount
             guard operations.press(Keyboard.cKey) else { return nil }
             for _ in 0..<20 {
-                try await Task.sleep(for: .milliseconds(20))
-                guard operations.hasFocus() else { return nil }
+                // Once ⌘C is sent the copy will arrive, so wait for it even when cancelled, to undo it.
+                if Task.isCancelled { await Task.detached { try? await Task.sleep(for: .milliseconds(20)) }.value }
+                else { try? await Task.sleep(for: .milliseconds(20)) }
                 if pasteboard.changeCount != beforeCount {
-                    return pasteboard.string(forType: .string)
+                    ownCount = pasteboard.changeCount
+                    guard !Task.isCancelled, operations.hasFocus() else { return nil }
+                    return CapturedText(pasteboard: pasteboard, keepsFormatting: keepsFormatting)
                 }
             }
         } catch { return nil }

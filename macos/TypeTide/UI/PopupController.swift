@@ -44,11 +44,7 @@ final class PopupController: NSObject, NSWindowDelegate {
 
         let model = TranslationPopupModel(original: original, target: target)
         model.onReplace = onReplace
-        model.onCopy = { [weak model] in
-            guard let model else { return }
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(model.translation, forType: .string)
-        }
+        model.onCopy = { [weak model] in model?.result.write(to: .general, plainOnly: $0) }
 
         let visible = PopupLayout.visibleFrame(for: anchor, in: NSScreen.screens.map(\.visibleFrame))
         let saved = AppSettings.popupSize
@@ -142,7 +138,8 @@ final class PopupController: NSObject, NSWindowDelegate {
     }
 
     private func automaticHeight(for model: TranslationPopupModel, width: CGFloat) -> CGFloat {
-        let text = model.errorText ?? (model.translation.isEmpty ? model.original : model.translation)
+        let text = model.errorText.map { FormattedText(string: $0) }
+            ?? (model.translation.isEmpty ? .init(string: model.original) : model.result)
         let height = TranslationTextView.height(of: text, fontSize: AppSettings.popupFontSize,
                                                 width: width - Theme.Popup.inset * 2)
         let banner = model.warning == nil ? 0 : Theme.Popup.warningHeight

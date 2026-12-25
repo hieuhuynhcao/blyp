@@ -126,6 +126,7 @@ final class AnswerProtectionTests: XCTestCase {
             switch event {
             case .delta(let delta): text_ += delta
             case .reset: text_ = ""
+            case .replace(let text): text_ = text
             case .warning: break
             }
         }
@@ -186,14 +187,15 @@ final class AnswerProtectionTests: XCTestCase {
     func testEnginesWithoutPromptsAreNotChecked() async throws {
         let provider = ScriptedProvider(usesPrompt: false, [{ _ in "Dual" }])
         TranslationService.shared.providerOverride = provider
-        let result = try await collect()
+        // One line: several lines are sent one by one to these engines (see StructurePreservationTests).
+        let result = try await collect(text: exam.replacingOccurrences(of: "\n", with: " "))
         XCTAssertEqual(warnings(result.events), 0)
         XCTAssertEqual(provider.requests.count, 1)
     }
 
     private func popup(_ provider: ScriptedProvider) async throws -> TranslationPopupModel {
         TranslationService.shared.providerOverride = provider
-        TriggerController.shared.presentRead(text: exam + "\n" + UUID().uuidString, element: nil, range: nil,
+        TriggerController.shared.presentRead(text: exam + " " + UUID().uuidString, element: nil, range: nil,
                                              targetOverride: .vietnamese, dismissOnInteraction: false)
         let model = try XCTUnwrap(PopupController.shared.currentModel)
         try await wait(model)

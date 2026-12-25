@@ -107,6 +107,7 @@ private struct PromptEditor: View {
                 .padding(4)
                 .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary) }
                 .accessibilityLabel("Instructions")
+            Toggle("Adds something after the translation, such as a word list", isOn: $template.addsNotes)
             SettingsNote(text: "Variables: {{source_lang}} and {{target_lang}}. Say how to translate; Blyp adds the text itself and its own rules.")
             HStack {
                 Spacer()

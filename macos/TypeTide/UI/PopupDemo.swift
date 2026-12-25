@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `--demo short|long|loading|error|warning|apple|icon|prompts --backdrop white|black|colors [--dark]`
+/// Development only: `--demo short|long|loading|error|warning|apple|rich|rich-stream|icon|prompts --backdrop white|black|colors [--dark]`
 /// shows the real popup over its own backdrop window, for screenshots.
 @MainActor
 enum PopupDemo {
@@ -76,6 +76,35 @@ enum PopupDemo {
         case "apple":
             model.usesPrompt = false
             model.appendTranslation("Bạn nên dùng chế độ lưu trữ nào cho Date và Product?"); model.finishTranslation()
+        case "rich", "rich-stream":
+            model.isMarkdown = true
+            let sample = """
+                ## Chế độ lưu trữ
+
+                Dùng **Dual** cho *Date* và `Product`, xem [tài liệu](https://example.com).
+
+                1. Bước một
+                2. Bước hai có dòng dài để kiểm tra phần thụt lề khi chữ phải xuống dòng trong bảng dịch
+                    - Mục con
+                        - Mục cháu
+
+                > Trích dẫn ngắn
+
+                | Bảng | Chế độ |
+                | --- | --- |
+                | Sales | DirectQuery |
+                | Targets | Import |
+
+                ```
+                SELECT 1
+                ```
+                """
+            if state == "rich" { model.appendTranslation(sample); model.finishTranslation() } else {
+                Task { @MainActor in
+                    for character in sample { model.appendTranslation(String(character)); try? await Task.sleep(for: .milliseconds(1)) }
+                    model.finishTranslation()
+                }
+            }
         case "error": model.failTranslation("Can't reach Ollama. Start Ollama and verify 127.0.0.1:11434.")
         default: break
         }

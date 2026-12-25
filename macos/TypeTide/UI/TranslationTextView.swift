@@ -4,13 +4,16 @@ import SwiftUI
 /// Selectable, scrolling text. Streamed text is appended to the storage instead of
 /// laying the whole translation out again.
 struct TranslationTextView: NSViewRepresentable {
-    let text: String
+    let text: FormattedText
     let fontSize: Double
     let color: NSColor
     let label: String
 
     final class Coordinator {
         var text = ""
+        var isMarkdown = false
+        /// Where the last Markdown block starts; earlier blocks don't change while text is appended.
+        var lastBlock = 0
         var fontSize = 0.0
         var color: NSColor?
     }
@@ -22,6 +25,20 @@ struct TranslationTextView: NSViewRepresentable {
         // NSTextView ends a resize with the first character against the edge, which
         // scrolls the top inset away. Stay at the very top if we were there.
         private var wasAtTop = false
+
+        /// Copies without the popup's text color, which would be white in dark mode.
+        override func copy(_ sender: Any?) {
+            guard let storage = textStorage, selectedRange().length > 0 else { return }
+            let selection = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: selectedRange()))
+            let range = NSRange(location: 0, length: selection.length)
+            selection.removeAttribute(.foregroundColor, range: range)
+            let item = NSPasteboardItem()
+            if copiesFormatting, let rtf = selection.rtf(from: range, documentAttributes: [:]) { item.setData(rtf, forType: .rtf) }
+            item.setString(selection.string.replacingOccurrences(of: "\u{2028}", with: "\n"), forType: .string)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.writeObjects([item])
+        }
+        var copiesFormatting = false
 
         override func viewWillStartLiveResize() {
             wasAtTop = visibleRect.minY <= 0
@@ -40,12 +57,24 @@ struct TranslationTextView: NSViewRepresentable {
         return [.font: NSFont.systemFont(ofSize: fontSize), .foregroundColor: color, .paragraphStyle: paragraph]
     }
 
-    static func height(of text: String, fontSize: Double, width: CGFloat) -> CGFloat {
+    static func height(of text: FormattedText, fontSize: Double, width: CGFloat) -> CGFloat {
         let inset = Theme.Popup.textInset
-        let bounds = NSAttributedString(string: text, attributes: attributes(fontSize: fontSize, color: .black))
-            .boundingRect(with: NSSize(width: width - inset.width * 2, height: .greatestFiniteMagnitude),
-                          options: [.usesLineFragmentOrigin, .usesFontLeading])
-        return ceil(bounds.height) + inset.height * 2 + 2
+        let size = NSSize(width: width - inset.width * 2, height: .greatestFiniteMagnitude)
+        let height: CGFloat
+        if let document = text.document {
+            // Tables are only measured correctly by a layout manager.
+            let storage = NSTextStorage(attributedString: DocumentRenderer.render(document, fontSize: fontSize, color: nil).text)
+            let layout = NSLayoutManager(), container = NSTextContainer(size: size)
+            container.lineFragmentPadding = 0
+            layout.addTextContainer(container)
+            storage.addLayoutManager(layout)
+            layout.ensureLayout(for: container)
+            height = layout.usedRect(for: container).height
+        } else {
+            height = NSAttributedString(string: text.string, attributes: attributes(fontSize: fontSize, color: .black))
+                .boundingRect(with: size, options: [.usesLineFragmentOrigin, .usesFontLeading]).height
+        }
+        return ceil(height) + inset.height * 2 + 2
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -71,25 +100,41 @@ struct TranslationTextView: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        guard let textView = scroll.documentView as? NSTextView, let storage = textView.textStorage else { return }
+        guard let textView = scroll.documentView as? TextView, let storage = textView.textStorage else { return }
         let old = context.coordinator
         let attributes = Self.attributes(fontSize: fontSize, color: color)
+        let extendsOld = !old.text.isEmpty && text.string.hasPrefix(old.text)
+            && text.isMarkdown == old.isMarkdown && color == old.color
+        textView.copiesFormatting = text.isMarkdown
 
-        if !old.text.isEmpty, text.hasPrefix(old.text), color == old.color {
-            let added = String(text.dropFirst(old.text.count))
+        if let document = text.document {
+            guard text.string != old.text || !extendsOld || fontSize != old.fontSize else { return }
+            let new = DocumentRenderer.render(document, fontSize: fontSize, color: color)
+            let start = extendsOld && fontSize == old.fontSize ? min(old.lastBlock, storage.length, new.text.length) : 0
+            storage.replaceCharacters(in: NSRange(location: start, length: storage.length - start),
+                                      with: new.text.attributedSubstring(from: NSRange(location: start, length: new.text.length - start)))
+            old.lastBlock = new.lastBlock
+            resetScroll()
+        } else if extendsOld {
+            let added = String(text.string.dropFirst(old.text.count))
             if !added.isEmpty { storage.append(NSAttributedString(string: added, attributes: attributes)) }
             if fontSize != old.fontSize {
                 storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
             }
         } else {
-            storage.setAttributedString(NSAttributedString(string: text, attributes: attributes))
+            storage.setAttributedString(NSAttributedString(string: text.string, attributes: attributes))
+            resetScroll()
+        }
+
+        func resetScroll() {
             if color != old.color {
                 // The insertion point follows new text; keep the reader at the start.
                 textView.setSelectedRange(NSRange(location: 0, length: 0))
                 scroll.contentView.scroll(to: .zero)
             }
         }
-        old.text = text
+        old.text = text.string
+        old.isMarkdown = text.isMarkdown
         old.fontSize = fontSize
         old.color = color
         textView.setAccessibilityLabel(label)

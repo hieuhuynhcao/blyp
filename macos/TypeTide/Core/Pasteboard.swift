@@ -23,7 +23,9 @@ enum PasteboardHelper {
         return items
     }
 
-    static func restore(_ items: [NSPasteboardItem], to pb: NSPasteboard = .general) {
+    /// With `changeCount`, does nothing if someone (usually the user) has copied something since.
+    static func restore(_ items: [NSPasteboardItem], to pb: NSPasteboard = .general, ifUnchangedSince changeCount: Int? = nil) {
+        if let changeCount, pb.changeCount != changeCount { return }
         pb.clearContents()
         if !items.isEmpty {
             pb.writeObjects(items)
