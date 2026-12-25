@@ -2,8 +2,12 @@
 
 Cần macOS 26 trở lên và máy Mac Apple Silicon (M1 trở lên).
 
-1. Mở file `.dmg`, kéo **Blyp** vào **Applications**.
-2. Mở Blyp. Nếu macOS chặn, đóng thông báo, vào **System Settings → Privacy & Security** và bấm **Open Anyway** cạnh tên Blyp.
+1. Mở file `.dmg`, kéo **Blyp** vào **Applications**, rồi mở Blyp từ Applications.
+2. Nếu macOS chặn, bấm **Done** (đừng bấm **Move to Trash**). Vào **System Settings → Privacy & Security**, kéo xuống mục **Security** và bấm **Open Anyway**.
 3. Làm theo hướng dẫn trong app để bật quyền **Accessibility** (Trợ năng).
 
-**Cập nhật:** thoát Blyp rồi chép đè bản mới. Nếu mất quyền Accessibility, Blyp tự mở màn hình hướng dẫn: xoá Blyp khỏi danh sách bằng nút **−** rồi thêm lại. Nếu macOS hỏi quyền đọc API key, chọn **Always Allow**.
+**Cập nhật:** thoát Blyp, kéo bản mới vào Applications và chọn **Replace**. macOS có thể chặn lại như bước 2, hoặc hỏi quyền đọc API key: nhập mật khẩu máy và bấm **Always Allow**.
+
+**Phím tắt không chạy**, hoặc cập nhật từ bản 1.0.0: trong **Privacy & Security → Accessibility**, xoá Blyp bằng nút **−**, thêm lại và bật lên, rồi mở lại Blyp.
+
+[Hướng dẫn chi tiết](https://github.com/hieuhuynhcao/blyp#c%C3%A0i-%C4%91%E1%BA%B7t)

@@ -1,46 +1,100 @@
-<p align="center"><img src="docs/branding/blyp-icon.png" width="128" alt="Blyp icon" /></p>
+<p align="center"><img src="docs/branding/blyp-icon.png" width="128" alt="Biểu tượng Blyp" /></p>
 <h1 align="center">Blyp</h1>
+<p align="center"><b>Bôi đen. Dịch. Xong.</b><br>App dịch gọn nhẹ cho macOS, dùng ngay trong app bạn đang mở.</p>
+<p align="center"><a href="https://github.com/hieuhuynhcao/blyp/releases/latest"><b>Tải bản mới nhất</b></a> · <a href="#cài-đặt">Hướng dẫn cài đặt</a></p>
 
-App dịch cho macOS: bôi đen chữ ở app bất kỳ để xem bản dịch, hoặc viết bằng tiếng của bạn rồi đổi thành bản dịch ngay tại chỗ.
+## Hai phím tắt là đủ
 
-- macOS 26+, Apple Silicon. Swift, SwiftUI và AppKit, không dùng gói ngoài.
-- Ngôn ngữ mặc định: Anh ↔ Việt.
-- Dịch bằng Apple Translation (mặc định, chạy trên máy), Ollama, hoặc API tương thích OpenAI.
-- Lưu nhiều LLM (Settings → LLMs), đổi ngay trong bảng dịch. Bảng luôn ghi "Trên máy" hoặc "Cloud"; khi lỗi, Blyp không tự chuyển sang LLM khác. API key nằm trong Keychain.
-- Settings → Mức sử dụng: số token và chi phí ước tính theo tháng của từng LLM cloud. Giá do bạn nhập.
-- Giao diện tiếng Việt (mặc định) hoặc tiếng Anh, đổi trong mục Chung. Có thể ẩn app khỏi Dock.
-- Prompt tự chỉnh cho Ollama và API (Settings → Prompts), đổi nhanh ngay trong bảng dịch.
-- Giữ đoạn, danh sách, tiêu đề, bảng, đậm/nghiêng và link khi dịch, copy và thay chữ. Tắt được trong Settings → Behavior → Keep formatting.
-- Phím tắt mặc định: ⌥D để dịch, ⌥R để viết lại tại chỗ. Nếu bạn đổi sang app hoặc ô nhập khác trong lúc chờ, Blyp không dán mà hiện bản dịch trong bảng.
+- **⌥D để đọc:** bôi đen chữ, bản dịch hiện ngay bên cạnh.
+- **⌥R để viết:** viết bằng tiếng của bạn, Blyp thay bằng bản dịch ngay tại chỗ.
+
+Thích dùng chuột hơn? Bật icon nổi để bấm dịch ngay sau khi bôi đen.
+
+## Vì sao chọn Blyp
+
+**Dịch được ngay, không cần tài khoản.** Blyp dùng sẵn Apple Translation, chạy trên máy và miễn phí. macOS chỉ cần tải gói ngôn ngữ một lần.
+
+**Dùng LLM bạn thích.** Thêm Ollama, OpenAI, Gemini, DeepSeek, OpenRouter, Z.ai hoặc API tương thích OpenAI. Lưu nhiều LLM và đổi ngay trong bảng dịch.
+
+**Giữ định dạng.** Đoạn văn, danh sách, tiêu đề, bảng, chữ đậm, chữ nghiêng và link được giữ khi dịch, copy và thay chữ.
+
+**Dịch theo ý bạn.** Tự viết prompt, lưu nhiều mẫu và đổi nhanh khi cần. Có sẵn mẫu *Học tiếng Anh*, kèm danh sách từ đáng học.
+
+**Dịch câu hỏi, không trả lời thay.** Blyp nhận ra khi LLM trả lời hoặc bỏ sót nội dung, tự dịch lại và báo cho bạn nếu vẫn chưa ổn.
+
+**Thay chữ an toàn.** Nếu bạn chuyển sang app hoặc ô khác khi đang chờ, Blyp không dán nhầm mà hiện bản dịch trong bảng.
+
+**Đẹp và gọn.** Giao diện Liquid Glass, bảng dịch kéo giãn, ghim và chỉnh cỡ chữ được. Viết bằng Swift thuần, không kèm thư viện ngoài.
+
+## Riêng tư
+
+- Dùng Apple Translation hoặc LLM chạy trên máy thì nội dung dịch không rời khỏi máy bạn.
+- Bảng dịch luôn ghi rõ **Trên máy** hoặc **Cloud**. Blyp không bao giờ tự chuyển sang cloud.
+- API key nằm trong Keychain của macOS.
+- Chọn được những app mà Blyp không đọc.
+
+## Và còn nữa
+
+- 11 ngôn ngữ: Việt, Anh, Trung, Hindi, Tây Ban Nha, Pháp, Ả Rập, Bengal, Nga, Bồ Đào Nha, Indonesia.
+- Giao diện tiếng Việt và tiếng Anh.
+- Theo dõi số token và chi phí ước tính của từng LLM cloud.
+- Báo khi có bản mới, tắt được bất cứ lúc nào.
 
 ## Cài đặt
 
-Tải bản mới nhất ở trang [Releases](https://github.com/hieuhuynhcao/blyp/releases/latest), rồi làm theo [hướng dẫn cài đặt](docs/install.md). Cần macOS 26 trở lên và máy Apple Silicon. App chưa được Apple xác nhận nên macOS sẽ chặn ở lần mở đầu.
+Cần **macOS 26** trở lên và máy Mac **Apple Silicon** (M1 trở lên).
 
-Mỗi ngày một lần, Blyp hỏi GitHub xem có bản mới không và chỉ hiện thông báo. Tắt được trong mục Chung.
+### 1. Tải và cài
 
-## Tương thích định dạng
+1. Tải file `.dmg` ở trang [Releases](https://github.com/hieuhuynhcao/blyp/releases/latest).
+2. Mở file vừa tải và kéo **Blyp** vào thư mục **Applications**.
+3. Mở Blyp từ Applications, đừng mở trực tiếp trong cửa sổ DMG.
 
-| App | Đọc | Thay chữ (Replace) |
-|---|---|---|
-| Notes | chưa thử | chưa thử |
-| Word | chưa thử | chưa thử |
-| Brave | chưa thử | chưa thử |
-| Google Docs | chưa thử | chưa thử |
-| Claude | chưa thử | chưa thử |
-| VS Code | chưa thử (thiết kế: chữ thuần) | chưa thử |
+### 2. Khi macOS chặn Blyp
 
-## Build và test
+Ở lần mở đầu, macOS báo không thể xác minh Blyp vì app chưa đăng ký với Apple. Cách mở:
 
-```bash
-xcodebuild -project macos/TypeTide.xcodeproj -scheme TypeTide \
-  -configuration Debug -destination 'platform=macOS' \
-  -derivedDataPath build/DerivedData \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= test
-```
+1. Trong thông báo, bấm **Done** (Xong). **Nút màu xanh Move to Trash sẽ xoá app, đừng bấm nút đó.**
+2. Mở menu Apple ở góc trên bên trái → **System Settings** (Cài đặt hệ thống).
+3. Chọn **Privacy & Security** (Quyền riêng tư & Bảo mật) ở cột bên trái.
+4. Kéo xuống mục **Security** (Bảo mật), tìm dòng nói Blyp đã bị chặn và bấm **Open Anyway** (Vẫn mở).
+5. Bấm **Open Anyway** lần nữa, rồi nhập mật khẩu máy hoặc dùng Touch ID.
 
-Cần Xcode 27. GitHub Actions chạy cùng bộ test này cho nhánh `blyp` và mỗi pull request. Cách ký và phát hành: [docs/signing.md](docs/signing.md).
+Không thấy nút **Open Anyway**? Mở lại Blyp để macOS chặn thêm một lần, rồi quay lại mục này ngay.
 
-## Nguồn gốc
+Chỉ làm bước này với bản tải từ trang Releases của dự án.
 
-Blyp được fork từ [TypeTide](https://github.com/everettjf/typetide), © 2026 AtomSprout, giấy phép MIT (xem [LICENSE](LICENSE), cũng có trong app và file DMG).
+### 3. Cấp quyền Accessibility
+
+Blyp cần quyền này để đọc chữ bạn bôi đen và thay chữ trong app khác.
+
+1. Trong hướng dẫn của Blyp, bấm **Cấp quyền**.
+2. Trong thông báo của macOS, bấm **Open System Settings** (Mở Cài đặt hệ thống).
+3. Bật công tắc cạnh **Blyp**.
+
+Bạn cũng có thể tự vào **System Settings → Privacy & Security → Accessibility** (Trợ năng). Nếu chưa có Blyp trong danh sách, bấm **+** và chọn Blyp trong Applications.
+
+### 4. Dịch thử
+
+Mở Notes, gõ một câu tiếng Anh, bôi đen rồi nhấn **⌥D** (Option + D). Nếu Blyp báo thiếu gói ngôn ngữ, vào **Settings → LLMs** để tải.
+
+### Cập nhật
+
+Thoát Blyp, kéo bản mới vào Applications và chọn **Replace** (Thay thế). Cài đặt của bạn vẫn được giữ.
+
+- macOS có thể chặn lại: làm như mục 2.
+- macOS hỏi quyền đọc API key đã lưu: nhập mật khẩu máy và bấm **Always Allow** (Luôn cho phép).
+
+### Phím tắt không chạy?
+
+Thường là do thiếu quyền Accessibility. Blyp sẽ tự mở màn hình hướng dẫn, hoặc bạn làm như sau:
+
+1. Vào **System Settings → Privacy & Security → Accessibility**.
+2. Chọn Blyp, bấm **−** để xoá, rồi thêm lại và bật lên.
+3. Thoát hẳn Blyp và mở lại.
+
+Nếu bạn cập nhật từ bản 1.0.0, cần làm việc này một lần.
+
+---
+
+Mã nguồn mở theo giấy phép [MIT](LICENSE). Blyp được phát triển từ [TypeTide](https://github.com/everettjf/typetide), © 2026 AtomSprout.

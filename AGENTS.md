@@ -40,20 +40,29 @@ pair, per-shortcut direction (auto-detect or fixed), 4 rewrite styles.
 - Read direction: detected → `LanguageConfig.sourceLanguage` (native). Write: native → `targetLanguage`.
 - Settings via `@AppStorage(AppSettings.Keys.*)`; behavior changes call `TriggerController.shared.applyEnabledState()`.
 
-### Build
+### Build and test
+
+Needs Xcode 27.
 
 ```bash
-cd macos
-xcodebuild -scheme TypeTide -configuration Debug build   # signed
+# All tests, unsigned
+xcodebuild -project macos/TypeTide.xcodeproj -scheme TypeTide \
+  -configuration Debug -destination 'platform=macOS' \
+  -derivedDataPath build/DerivedData \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= test
+
+# Signed Debug build
+xcodebuild -project macos/TypeTide.xcodeproj -scheme TypeTide -configuration Debug build
 ```
 
 CI (`.github/workflows/ci.yml`) runs the tests, the analyzer and an unsigned Release build on pushes to `blyp` and on pull requests.
 
 ## Releases (Blyp, macOS only)
 
+- `README.md` is for users and written by the owner: don't reword it unasked. `docs/install.md` is its short version, appended to every GitHub release; keep the two consistent.
 - Write the notes under `## X.Y.Z` in `CHANGELOG.md`, commit, run `scripts/release.sh X.Y.Z`, try the DMG, then `scripts/release.sh publish`. Never publish without the owner's approval.
 - The version lives in `project.pbxproj` only.
-- Releases are signed with the self-signed "Blyp Release" certificate, pinned in `scripts/release-certificate.sha1`; `release.sh` stops on anything else. Its private key lives only in the owner's keychain and `.p12` backup: never ask for it, print it or commit it. Never upload a build signed with an Apple Development certificate: its signature contains the owner's email. See `docs/signing.md`.
+- Releases are signed with the self-signed "Blyp Release" certificate, pinned in `scripts/release-certificate.sha1`; `release.sh` stops on anything else. Its private key lives only in the owner's keychain and `.p12` backup: never ask for it, print it or commit it. Never upload a build signed with an Apple Development certificate: its signature contains the owner's email. See [docs/signing.md](docs/signing.md).
 - The certificate keeps the designated requirement stable, which Accessibility relies on. The Keychain doesn't: without an Apple team ID it asks again after each update.
 - `UpdateChecker` reads `releases/latest` of `hieuhuynhcao/blyp` at most once a day, never right at launch, and only shows a link.
 
