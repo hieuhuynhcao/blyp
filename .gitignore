@@ -49,3 +49,8 @@ fastlane/test_output
 # Secrets
 .env
 *.profraw
+
+# Signing certificates and private keys
+*.p12
+*.cer
+*.pem

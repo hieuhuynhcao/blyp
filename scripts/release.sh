@@ -5,8 +5,8 @@
 #   scripts/release.sh publish    tag, push and create the GitHub release from that DMG
 #
 # First write what changed under "## 1.0.1" in CHANGELOG.md and commit everything.
-# The app is signed ad hoc: no certificate, so no name or email inside it, but macOS
-# blocks the first launch and asks for the Accessibility permission again after each update.
+# The app is signed with the self-signed "Blyp Release" certificate (docs/signing.md), pinned by
+# its SHA-1 in scripts/release-certificate.sha1. Anything else, ad hoc included, stops the release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,12 +17,33 @@ PBX=$PROJECT/project.pbxproj
 
 die() { echo "error: $*" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || die "commit your changes first"
+CERT=$(tr -d '[:space:]' < scripts/release-certificate.sha1 2>/dev/null | tr a-f A-F) || true
+[[ $CERT =~ ^[0-9A-F]{40}$ ]] || die "scripts/release-certificate.sha1 is missing; see docs/signing.md"
+security find-identity -p codesigning | grep -F "$CERT" >/dev/null || die "the Blyp Release certificate isn't in the keychain; see docs/signing.md"
+
+# The designated requirement is what macOS remembers permissions by: it must name this certificate and no cdhash.
+check_signature() {
+    local expected="designated => identifier \"com.hansel.blyp\" and certificate leaf = H\"$(echo "$CERT" | tr A-F a-f)\""
+    local actual; actual=$(codesign -d -r- "$1" 2>/dev/null | sed -n 's/^#* *\(designated => .*\)/\1/p')
+    codesign --verify --strict "$1" || { echo "error: invalid signature" >&2; return 1; }
+    [ "$actual" = "$expected" ] || { echo "error: wrong certificate: $actual" >&2; return 1; }
+    codesign -dv "$1" 2>&1 | grep 'flags=.*runtime' >/dev/null || { echo "error: no Hardened Runtime" >&2; return 1; }
+}
+# Checks the app as users get it, inside the disk image.
+check_dmg() {
+    local volume result=0; volume=$(mktemp -d)
+    hdiutil attach -quiet -readonly -nobrowse -mountpoint "$volume" "$1"
+    check_signature "$volume/Blyp.app" && cmp LICENSE "$volume/LICENSE" && cmp LICENSE "$volume/Blyp.app/Contents/Resources/LICENSE" || result=1
+    hdiutil detach -quiet "$volume"
+    return $result
+}
 notes() { awk -v v="## $1" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md; }
 
 if [ "${1:-}" = publish ]; then
     [ -f $OUT/version ] || die "build a release first"
     VERSION=$(cat $OUT/version)
     [ "$(cat $OUT/commit)" = "$(git rev-parse HEAD)" ] || die "the code changed since $VERSION was built; build it again"
+    check_dmg "$OUT/Blyp-$VERSION.dmg"
     git tag "v$VERSION"
     git push origin HEAD "v$VERSION"
     { notes "$VERSION"; printf '\n---\n'; cat docs/install.md; } > $OUT/notes.md
@@ -51,16 +72,14 @@ xcodebuild -project $PROJECT -scheme TypeTide -configuration Release -destinatio
 STAGE=$(mktemp -d)
 APP=$STAGE/dmg/Blyp.app
 ditto --norsrc --noextattr --noacl build/AdHoc/Build/Products/Release/Blyp.app $APP
-codesign --verify --strict $APP
-codesign -dvv $APP 2>&1 | grep '^Signature=adhoc' >/dev/null
+codesign --force --options runtime --timestamp=none --entitlements macos/TypeTide/TypeTide.entitlements --sign "$CERT" $APP
+check_signature $APP
 [ "$(plutil -extract CFBundleShortVersionString raw $APP/Contents/Info.plist)" = "$VERSION" ]
 macos/scripts/check-runtime-compatibility.sh $APP
 ln -s /Applications $STAGE/dmg/Applications
+cp LICENSE $STAGE/dmg/LICENSE
 hdiutil create -quiet -volname "Blyp $VERSION" -srcfolder $STAGE/dmg -fs HFS+ -format UDZO $STAGE/Blyp.dmg
-hdiutil attach -quiet -readonly -nobrowse -mountpoint $STAGE/volume $STAGE/Blyp.dmg
-SIGNED=no; codesign --verify --strict $STAGE/volume/Blyp.app && SIGNED=yes
-hdiutil detach -quiet $STAGE/volume
-[ $SIGNED = yes ]
+check_dmg $STAGE/Blyp.dmg
 cp $STAGE/Blyp.dmg $OUT/Blyp-$VERSION.dmg
 rm -rf $STAGE
 

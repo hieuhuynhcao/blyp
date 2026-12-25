@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/branding/blyp-icon.png" width="128" alt="Blyp icon" /></p>
 <h1 align="center">Blyp</h1>
 
-App dịch cá nhân trên thanh menu macOS: bôi đen chữ ở app bất kỳ để xem bản dịch, hoặc viết bằng tiếng của bạn rồi đổi thành bản dịch ngay tại chỗ.
+App dịch cho macOS: bôi đen chữ ở app bất kỳ để xem bản dịch, hoặc viết bằng tiếng của bạn rồi đổi thành bản dịch ngay tại chỗ.
 
 - macOS 26+, Apple Silicon. Swift, SwiftUI và AppKit, không dùng gói ngoài.
 - Ngôn ngữ mặc định: Anh ↔ Việt.
@@ -11,7 +11,7 @@ App dịch cá nhân trên thanh menu macOS: bôi đen chữ ở app bất kỳ 
 - Giao diện tiếng Việt (mặc định) hoặc tiếng Anh, đổi trong mục Chung. Có thể ẩn app khỏi Dock.
 - Prompt tự chỉnh cho Ollama và API (Settings → Prompts), đổi nhanh ngay trong bảng dịch.
 - Giữ đoạn, danh sách, tiêu đề, bảng, đậm/nghiêng và link khi dịch, copy và thay chữ. Tắt được trong Settings → Behavior → Keep formatting.
-- Phím tắt mặc định: ⌥D để dịch, ⌥R để viết lại tại chỗ.
+- Phím tắt mặc định: ⌥D để dịch, ⌥R để viết lại tại chỗ. Nếu bạn đổi sang app hoặc ô nhập khác trong lúc chờ, Blyp không dán mà hiện bản dịch trong bảng.
 
 ## Cài đặt
 
@@ -39,6 +39,8 @@ xcodebuild -project macos/TypeTide.xcodeproj -scheme TypeTide \
   CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= test
 ```
 
+Cần Xcode 27. GitHub Actions chạy cùng bộ test này cho nhánh `blyp` và mỗi pull request. Cách ký và phát hành: [docs/signing.md](docs/signing.md).
+
 ## Nguồn gốc
 
-Blyp được fork từ [TypeTide](https://github.com/everettjf/typetide), © 2026 AtomSprout, giấy phép MIT (xem [LICENSE](LICENSE)). Thư mục `windows/`, `README.zh-CN.md` và phần lớn `docs/` là của bản gốc, Blyp không sửa.
+Blyp được fork từ [TypeTide](https://github.com/everettjf/typetide), © 2026 AtomSprout, giấy phép MIT (xem [LICENSE](LICENSE), cũng có trong app và file DMG). Thư mục `windows/`, `README.zh-CN.md` và phần lớn `docs/` là của bản gốc, Blyp không sửa.

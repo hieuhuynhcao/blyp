@@ -189,20 +189,27 @@ final class TriggerController {
 
     /// Close the popup and paste into the app the text came from.
     /// A pinned popup can outlive an app switch, so never paste into whatever is in front now.
-    private func replaceFromPopup(_ text: FormattedText, selectAll: Bool, in app: NSRunningApplication?) async {
+    /// With a rewrite `target`, also goes back to its field. False if nothing was pasted after the popup closed.
+    @discardableResult
+    private func replaceFromPopup(_ text: FormattedText, selectAll: Bool, in app: NSRunningApplication?,
+                                  target: RewriteTarget? = nil) async -> Bool {
         if let app, NSWorkspace.shared.frontmostApplication != app {
             app.activate()
             try? await Task.sleep(for: .milliseconds(200))
             guard NSWorkspace.shared.frontmostApplication == app else {
                 NSSound.beep()
-                return
+                return true   // the popup is still open
             }
         }
+        target?.focusField()
         let hadKeys = PopupController.shared.isKey
         PopupController.shared.close()
         // Key focus returns to the source app a moment after the panel leaves the screen.
-        if hadKeys { try? await Task.sleep(for: .milliseconds(80)) }
-        await TextReplacer.replace(with: text, selectAll: selectAll)
+        if hadKeys || target?.field != nil { try? await Task.sleep(for: .milliseconds(80)) }
+        return await TextReplacer.replace(with: text, selectAll: selectAll, hasFocus: {
+            guard let target else { return true }
+            return target.field == nil ? target.isAppFocused : target.isFocused
+        })
     }
 
     // MARK: - 方向决策与共用流式
@@ -288,10 +295,8 @@ final class TriggerController {
             return
         }
         guard !AppSettings.shouldSkipFrontmostApplication() else { return }
-        rewriteTask?.cancel()
-        rewriteRequestID &+= 1
-        let requestID = rewriteRequestID
-        rewriteTask = Task { @MainActor [self] in
+        let target = RewriteTarget.current()   // before any waiting
+        startRewrite { [self] requestID in
             guard let cap = await SelectionCapture.captureForRewrite() else {
                 guard isCurrentRewrite(requestID) else { return }
                 presentCaptureFailure(tr("Couldn’t read text to rewrite. Select text, or place the cursor in an editable text field, then try again."))
@@ -302,52 +307,83 @@ final class TriggerController {
                 presentCaptureFailure(tr("The text is too long (%@ characters; maximum %@).", "\(cap.text.count)", "\(maximumInputCharacters)"))
                 return
             }
-            let style = AppSettings.rewriteStyle
-            let dir = targetOverride(for: action).map { (from: Language.detect(in: cap.text), to: $0) }
-                ?? resolveDirection(text: cap.text, mode: AppSettings.rewriteDirection, isWrite: true)
+            await rewrite(cap, in: target, action: action, requestID: requestID)
+        }
+    }
 
-            /// 弹窗显示译文 + Replace 按钮（顶部可改目标语言）
-            @MainActor func showPreview() -> TranslationPopupModel {
-                let anchor = PopupPositioner.anchorRect(element: cap.element, range: cap.selectedRange)
-                let model = PopupController.shared.show(original: cap.text, target: dir.to, anchor: anchor, onReplace: nil)
-                let sourceApp = NSWorkspace.shared.frontmostApplication
-                model.prompt = PromptStore.shared.rewritePrompt
-                model.profile = LLMProfileStore.shared.defaultProfile
-                model.onDismiss = { [weak self] in self?.streamTask?.cancel() }
-                model.onReplace = { [weak self, weak model] in
-                    guard let self, self.isCurrentRewrite(requestID),
-                          let model, !model.translation.isEmpty else { return }
-                    Task { @MainActor in
-                        guard self.isCurrentRewrite(requestID) else { return }
-                        await self.replaceFromPopup(model.result, selectAll: cap.isWholeField, in: sourceApp)
-                    }
+    @discardableResult
+    func startRewrite(_ work: @escaping @MainActor (_ requestID: UInt64) async -> Void) -> Task<Void, Never> {
+        rewriteTask?.cancel()
+        rewriteRequestID &+= 1
+        let requestID = rewriteRequestID
+        let task = Task { @MainActor in await work(requestID) }
+        rewriteTask = task
+        return task
+    }
+
+    func rewrite(_ cap: RewriteCapture, in target: RewriteTarget, action: ShortcutAction, requestID: UInt64) async {
+        let style = AppSettings.rewriteStyle
+        let dir = targetOverride(for: action).map { (from: Language.detect(in: cap.text), to: $0) }
+            ?? resolveDirection(text: cap.text, mode: AppSettings.rewriteDirection, isWrite: true)
+
+        /// 弹窗显示译文 + Replace 按钮（顶部可改目标语言）
+        @MainActor func showPreview() -> TranslationPopupModel {
+            let anchor = PopupPositioner.anchorRect(element: cap.element, range: cap.selectedRange)
+            let model = PopupController.shared.show(original: cap.text, target: dir.to, anchor: anchor, onReplace: nil)
+            model.prompt = PromptStore.shared.rewritePrompt
+            model.profile = LLMProfileStore.shared.defaultProfile
+            model.onDismiss = { [weak self] in self?.streamTask?.cancel() }
+            model.onReplace = { [weak self, weak model] in
+                guard let self, self.isCurrentRewrite(requestID),
+                      let model, !model.translation.isEmpty else { return }
+                Task { @MainActor in
+                    guard self.isCurrentRewrite(requestID) else { return }
+                    let result = model.result
+                    if await !self.replaceFromPopup(result, selectAll: cap.isWholeField, in: target.app, target: target),
+                       self.isCurrentRewrite(requestID) { showUnpasted(result) }
                 }
-                model.onRetarget = { [weak self, weak model] newTarget in
-                    guard let self, let model else { return }
-                    model.targetLanguage = newTarget
-                    self.runTranslationStream(text: cap.text, document: cap.document, from: dir.from, style: style, into: model)
-                }
-                return model
             }
+            model.onRetarget = { [weak self, weak model] newTarget in
+                guard let self, let model else { return }
+                model.targetLanguage = newTarget
+                self.runTranslationStream(text: cap.text, document: cap.document, from: dir.from, style: style, into: model)
+            }
+            return model
+        }
 
-            if AppSettings.rewritePreview {
+        /// The translation is ready but its place is gone or can't be confirmed: the user decides.
+        @MainActor func showUnpasted(_ result: FormattedText) {
+            let model = showPreview()
+            prepareRetry(text: cap.text, document: cap.document, from: dir.from, style: style, for: model)
+            model.usesPrompt = TranslationService.shared.provider().usesPrompt
+            model.isMarkdown = result.isMarkdown
+            model.setTranslation(result.string)
+            model.finishTranslation()
+            model.warningOffersRetry = false
+            model.warning = target.field == nil
+                ? tr("This app doesn’t say which text field is active, so nothing was replaced. Check the cursor, then click Replace or Copy.")
+                : tr("The app or text field changed, so nothing was replaced. Replace goes back to the original field; Copy leaves it alone.")
+        }
+
+        if AppSettings.rewritePreview {
+            guard isCurrentRewrite(requestID) else { return }
+            runTranslationStream(text: cap.text, document: cap.document, from: dir.from, style: style, into: showPreview())
+        } else {
+            // 直接替换
+            do {
+                let translated = try await TranslationService.shared.translateFully(
+                    text: cap.text, document: cap.document, from: dir.from, to: dir.to, style: style,
+                    prompt: PromptStore.shared.rewritePrompt)
                 guard isCurrentRewrite(requestID) else { return }
-                runTranslationStream(text: cap.text, document: cap.document, from: dir.from, style: style, into: showPreview())
-            } else {
-                // 直接替换
-                do {
-                    let translated = try await TranslationService.shared.translateFully(
-                        text: cap.text, document: cap.document, from: dir.from, to: dir.to, style: style,
-                        prompt: PromptStore.shared.rewritePrompt)
-                    guard isCurrentRewrite(requestID) else { return }
-                    await TextReplacer.replace(with: .init(string: translated, isMarkdown: cap.document != nil), selectAll: cap.isWholeField)
-                } catch {
-                    guard isCurrentRewrite(requestID) else { return }
-                    let model = showPreview()
-                    prepareRetry(text: cap.text, document: cap.document, from: dir.from, style: style, for: model)
-                    model.usesPrompt = TranslationService.shared.provider().usesPrompt
-                    model.failTranslation((error as? TranslationError)?.errorDescription ?? error.localizedDescription)
-                }
+                let result = FormattedText(string: translated, isMarkdown: cap.document != nil)
+                if await !TextReplacer.replace(with: result, selectAll: cap.isWholeField, hasFocus: { target.isFocused }),
+                   isCurrentRewrite(requestID) { showUnpasted(result) }
+            } catch {
+                guard isCurrentRewrite(requestID) else { return }
+                let model = showPreview()
+                prepareRetry(text: cap.text, document: cap.document, from: dir.from, style: style, for: model)
+                model.usesPrompt = TranslationService.shared.provider().usesPrompt
+                model.failTranslation((error as? TranslationError)?.errorDescription ?? error.localizedDescription)
             }
         }
     }

@@ -15,10 +15,17 @@ enum TextReplacer {
 #endif
 
     /// 用译文替换。selectAll=true 时先 ⌘A 全选（整框改写），否则直接粘到当前选区。
+    /// `hasFocus` is asked right before each key press; false stops before anything is pasted.
     @MainActor
     @discardableResult
-    static func replace(with text: FormattedText, selectAll: Bool) async -> Bool {
+    static func replace(with text: FormattedText, selectAll: Bool, pasteboard pb: NSPasteboard = .general,
+                        press: @MainActor (CGKeyCode) -> Bool = { Keyboard.press($0, command: true) },
+                        hasFocus: @MainActor () -> Bool = { true }) async -> Bool {
         let start = ContinuousClock.now
+        guard hasFocus() else {
+            recordReplacement(outcome: "failure", start: start)
+            return false
+        }
 #if DEBUG
         if let replacementOverride {
             await replacementOverride(text.plain, selectAll)
@@ -26,29 +33,28 @@ enum TextReplacer {
             return true
         }
 #endif
-        let pb = NSPasteboard.general
-        let saved = PasteboardHelper.snapshot()
+        let saved = PasteboardHelper.snapshot(from: pb)
 
         text.write(to: pb)
         let changeCount = pb.changeCount
 
         if selectAll {
-            guard Keyboard.press(Keyboard.aKey, command: true) else {
-                PasteboardHelper.restore(saved, ifUnchangedSince: changeCount)
+            guard hasFocus(), press(Keyboard.aKey) else {
+                PasteboardHelper.restore(saved, to: pb, ifUnchangedSince: changeCount)
                 recordReplacement(outcome: "failure", start: start)
                 return false
             }
             try? await Task.sleep(nanoseconds: 40_000_000)
         }
-        guard Keyboard.press(Keyboard.vKey, command: true) else {
-            PasteboardHelper.restore(saved, ifUnchangedSince: changeCount)
+        guard hasFocus(), press(Keyboard.vKey) else {
+            PasteboardHelper.restore(saved, to: pb, ifUnchangedSince: changeCount)
             recordReplacement(outcome: "failure", start: start)
             return false
         }
 
         // 等粘贴完成再还原剪贴板，避免还原把待粘贴内容覆盖掉
         try? await Task.sleep(nanoseconds: 150_000_000)
-        PasteboardHelper.restore(saved, ifUnchangedSince: changeCount)
+        PasteboardHelper.restore(saved, to: pb, ifUnchangedSince: changeCount)
         recordReplacement(outcome: "success", start: start)
         return true
     }

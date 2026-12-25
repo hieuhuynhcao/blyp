@@ -2,6 +2,13 @@
 nonisolated enum Vietnamese {
     static let strings: [String: String] = [
         "Unknown": "Không rõ",
+        "This app doesn’t say which text field is active, so nothing was replaced. Check the cursor, then click Replace or Copy.":
+            "App này không cho biết ô nhập nào đang được chọn nên Blyp chưa thay chữ. Kiểm tra con trỏ rồi bấm Thay chữ hoặc Sao chép.",
+        "The app or text field changed, so nothing was replaced. Replace goes back to the original field; Copy leaves it alone.":
+            "App hoặc ô nhập đã đổi nên Blyp chưa thay chữ. Thay chữ sẽ quay lại ô ban đầu; Sao chép thì không.",
+        "View License": "Xem giấy phép",
+        "License": "Giấy phép",
+        "Close": "Đóng",
         "Blyp %@ is available…": "Đã có Blyp %@…",
         "Blyp %@ is available.": "Đã có bản Blyp %@.",
         "Download": "Tải bản mới",

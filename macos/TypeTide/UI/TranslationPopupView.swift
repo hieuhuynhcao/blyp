@@ -35,6 +35,7 @@ final class TranslationPopupModel: ObservableObject {
     @Published var usesPrompt = true
     /// The result is shown but probably isn't a full translation.
     @Published var warning: String?
+    var warningOffersRetry = true
 
     /// 复制译文
     var onCopy: ((_ plainOnly: Bool) -> Void)?
@@ -61,6 +62,7 @@ final class TranslationPopupModel: ObservableObject {
         translation = ""
         errorText = nil
         warning = nil
+        warningOffersRetry = true
         phase = .waiting
     }
 
@@ -313,9 +315,11 @@ struct TranslationPopupView: View {
                 .foregroundStyle(Color(nsColor: Theme.Popup.text))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button(tr("Retry")) { model.onRetry?() }
-                .buttonStyle(PopupCapsuleButtonStyle(isProminent: true))
-                .font(.system(size: 11))
+            if model.warningOffersRetry {
+                Button(tr("Retry")) { model.onRetry?() }
+                    .buttonStyle(PopupCapsuleButtonStyle(isProminent: true))
+                    .font(.system(size: 11))
+            }
         }
         .padding(8)
         .background(Theme.warning.opacity(0.14))

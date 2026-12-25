@@ -1,5 +1,11 @@
 # Thay đổi
 
+## 1.0.1
+
+- ⌥R không còn dán nhầm chỗ: nếu bạn đổi sang app hoặc ô nhập khác trong lúc chờ dịch, Blyp hiện bản dịch trong bảng để bạn tự Thay chữ hoặc Sao chép.
+- Xem giấy phép ngay trong mục Giới thiệu.
+- App được ký bằng một chứng chỉ cố định và bật Hardened Runtime. Vì chữ ký khác bản 1.0.0, lần cập nhật này cần cấp lại quyền Accessibility.
+
 ## 1.0.0
 
 Bản phát hành đầu tiên.

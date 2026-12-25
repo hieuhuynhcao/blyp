@@ -1,11 +1,11 @@
-# TypeTide — Agent Guide
+# Blyp — Agent Guide
 
-System-wide **AI translation + inline rewrite**, native on two platforms:
+System-wide **AI translation + inline rewrite** for macOS 26+ on Apple Silicon, forked from TypeTide.
 
-- `macos/` — SwiftUI menu-bar app (Xcode project)
-- `windows/` — Win32 C++20 tray app (CMake, no third-party deps)
+- `macos/` — the app (Swift, SwiftUI and AppKit, no external packages). The project, scheme and module keep the name `TypeTide`; the product is `Blyp.app`.
+- `windows/` — TypeTide's Windows app, unmodified and not built or released here. Don't change it.
 
-Both do the same two things:
+The app does two things:
 
 - **Read**: select text → shortcut / floating icon / auto → translation popup.
 - **Write**: type in native language → shortcut → translated & replaced in place.
@@ -18,23 +18,24 @@ Shortcut / SelectionMonitor ─► SelectionCapture ─► TranslationService �
                               Popup / TextReplacer  ◄──────────── streamed result
 ```
 
-Backends: macOS (Blyp fork) defaults to Apple's on-device Translation framework. Ollama (`http://127.0.0.1:11434`) remains selectable on both platforms, as does any OpenAI-compatible
+Backends: Apple's on-device Translation framework by default, Ollama (`http://127.0.0.1:11434`), or any OpenAI-compatible
 endpoint (`/chat/completions`, SSE streaming). 11 languages, native/foreign
 pair, per-shortcut direction (auto-detect or fixed), 4 rewrite styles.
 
 ## macOS (`macos/`)
 
-- `Core/` — `SelectionCapture` (AX `kAXSelectedText` + synthetic-⌘C fallback, restores clipboard), `TextReplacer` (synthetic paste, undo-safe), `TriggerController` (orchestrates read/write), `SelectionMonitor` (global mouse-up → AX selection; `SelectionSignal` decides when to show the icon), `PopupPositioner`, `Keyboard`, `Pasteboard`, `AccessibilityPermission`, `LaunchAtLogin`.
+- `Core/` — `SelectionCapture` (AX `kAXSelectedText` + synthetic-⌘C fallback, restores clipboard), `TextReplacer` (synthetic paste, undo-safe; asks `hasFocus` before each key), `RewriteTarget` (app and field where ⌥R was pressed: direct replacement happens only while both still have the focus, otherwise the result opens in the popup), `TriggerController` (orchestrates read/write), `SelectionMonitor` (global mouse-up → AX selection; `SelectionSignal` decides when to show the icon), `PopupPositioner`, `Keyboard`, `Pasteboard`, `AccessibilityPermission`, `LaunchAtLogin`.
 - `Translation/` — `TranslationProvider` protocol; `AppleTranslationProvider` (Apple Translation framework, faithful only, no prompt), `OllamaProvider`, `OpenAIProvider` (SSE); `TranslationService` (routing + cache + style); `TranslationCache`; `OllamaModelResolver` (installed models + recommendation).
 - `UI/` — `TranslationPopupView` + `PopupController`, `SelectionIconWindow`.
 - `Config/` — `AppSettings` (single source of truth, UserDefaults-backed), `LLMProfileStore` (LLM profiles; keys in the Keychain by profile id), `PromptStore`, `AppLanguage` (`tr("English text")`; Vietnamese text in `Vietnamese.swift`, required by `InterfaceTextTests`), `LanguageConfig`.
 - `Services/` — `GlobalShortcutCenter` (Carbon, multi-hotkey), `SystemServiceProvider`.
-- `Views/` — `SettingsView/*` (General, Behavior, LLMs, Language, Models, Shortcuts, Skip Apps, About).
+- `Views/` — `SettingsView/*` (General, Behavior, Appearance, LLMs, Usage, Prompts, Language, Shortcuts, Skip Apps, Diagnostics, About, and the first-run guide).
 
 ### Conventions & gotchas
 
 - **No sandbox** (`TypeTide.entitlements` empty) — needs Accessibility + CGEvent posting. `LSUIElement = true`, but the app shows itself in the Dock at launch unless `showsInDock` is off.
 - **Sign dev builds** (Apple Development team is configured) so the Accessibility grant persists across rebuilds; an unsigned/ad-hoc build’s grant won’t stick.
+- Release builds use the Hardened Runtime without exceptions; Debug doesn't, because the test bundles are injected.
 - Carbon hotkeys fire without Accessibility, but capture/replace are guarded by `AccessibilityPermission.isGranted`.
 - Read direction: detected → `LanguageConfig.sourceLanguage` (native). Write: native → `targetLanguage`.
 - Settings via `@AppStorage(AppSettings.Keys.*)`; behavior changes call `TriggerController.shared.applyEnabledState()`.
@@ -44,10 +45,11 @@ pair, per-shortcut direction (auto-detect or fixed), 4 rewrite styles.
 ```bash
 cd macos
 xcodebuild -scheme TypeTide -configuration Debug build   # signed
-./scripts/build-release.sh                              # notarized DMG (needs .env)
 ```
 
-## Windows (`windows/`)
+CI (`.github/workflows/ci.yml`) runs the tests, the analyzer and an unsigned Release build on pushes to `blyp` and on pull requests.
+
+## Windows (`windows/`, inherited from TypeTide)
 
 Pure Win32 + WinHTTP + UI Automation, C++20, CMake + Ninja, zero third-party
 dependencies (tiny JSON parser included in `src/Json.h`).
@@ -83,12 +85,13 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
 
 - Write the notes under `## X.Y.Z` in `CHANGELOG.md`, commit, run `scripts/release.sh X.Y.Z`, try the DMG, then `scripts/release.sh publish`. Never publish without the owner's approval.
 - The version lives in `project.pbxproj` only. The root `VERSION` file and `scripts/release-windows.ps1` belong to the unmodified Windows app.
-- Releases are signed ad hoc. Never upload a build signed with an Apple Development certificate: its signature contains the owner's email.
+- Releases are signed with the self-signed "Blyp Release" certificate, pinned in `scripts/release-certificate.sha1`; `release.sh` stops on anything else. Its private key lives only in the owner's keychain and `.p12` backup: never ask for it, print it or commit it. Never upload a build signed with an Apple Development certificate: its signature contains the owner's email. See `docs/signing.md`.
+- The certificate keeps the designated requirement stable, which Accessibility relies on. The Keychain doesn't: without an Apple team ID it asks again after each update.
 - `UpdateChecker` reads `releases/latest` of `hieuhuynhcao/blyp` at most once a day, never right at launch, and only shows a link.
 
 ## Current Product Priorities
 
-- Use **TypeTide** consistently in repository metadata, update feeds, documentation, UI, package names, and website copy; treat Saypick only as historical naming.
+- Use **Blyp** in the UI, documentation and releases; credit TypeTide as the origin.
 - Track selection-capture success, replacement success, time to first translated token, total latency, cancellation, and provider failure locally during development without collecting user text.
 - Keep Ollama as a first-class offline path and make network-provider use obvious before selected text leaves the device.
-- Maintain parity tests for language direction, smart detection, prompt construction, streaming assembly, and clipboard restoration on macOS and Windows.
+- Maintain parity tests for language direction, smart detection, prompt construction, streaming assembly, and clipboard restoration.
