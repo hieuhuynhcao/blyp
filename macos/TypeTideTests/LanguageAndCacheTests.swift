@@ -50,10 +50,27 @@ final class LanguageAndCacheTests: XCTestCase {
 
     func testCacheKeyIncludesBackendDirectionAndText() {
         let cache = TranslationCache(capacity: 2)
-        let a = cache.key(backend: "openai", from: .chinese, to: .english, text: "你好")
-        let b = cache.key(backend: "ollama", from: .chinese, to: .english, text: "你好")
-
-        XCTAssertNotEqual(a, b)
+        func key(_ provider: TranslationProvider, prompt: PromptTemplate? = .general, from: Language? = .chinese,
+                 to: Language = .english, style: RewriteStyle = .faithful, format: String = "plain",
+                 text: String = "你好") -> String {
+            cache.key(backend: provider.cacheIdentity, prompt: prompt, from: from, to: to, style: style, format: format, text: text)
+        }
+        func cloud(_ url: String = "https://a.example/v1", _ model: String = "m1", key: String = "secret-1") -> OpenAIProvider {
+            OpenAIProvider(baseURL: url, apiKey: key, model: model)
+        }
+        let a = key(cloud())
+        let others = [
+            key(cloud("https://b.example/v1")), key(cloud("https://a.example/v1", "m2")),
+            key(OllamaProvider(model: "m1")), key(OllamaProvider(model: "m2")),
+            key(cloud(), prompt: .technical), key(cloud(), prompt: nil),
+            key(cloud(), from: nil), key(cloud(), to: .french), key(cloud(), style: .formal),
+            key(cloud(), format: "markdown"), key(cloud(), text: "再见")
+        ]
+        XCTAssertEqual(Set(others + [a]).count, others.count + 1)
+        // Same instructions under another name are the same prompt; the API key plays no part.
+        XCTAssertEqual(a, key(cloud(), prompt: .init(id: "copy", name: "Copy", instructions: PromptTemplate.general.instructions)))
+        XCTAssertEqual(a, key(cloud(key: "secret-2")))
+        XCTAssertFalse(a.contains("secret"))
         cache.set("hello", for: a)
         XCTAssertEqual(cache.value(for: a), "hello")
     }

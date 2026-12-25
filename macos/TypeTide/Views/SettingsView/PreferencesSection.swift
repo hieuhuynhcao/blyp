@@ -10,6 +10,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
     case behavior = "Behavior"
     case appearance = "Appearance"
     case backend = "Backend"
+    case prompts = "Prompts"
     case language = "Language"
     case shortcuts = "Shortcuts"
     case skipApps = "Skip Apps"
@@ -24,6 +25,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .behavior: return "wand.and.stars"
         case .appearance: return "circle.lefthalf.filled"
         case .backend: return "server.rack"
+        case .prompts: return "text.quote"
         case .language: return "globe"
         case .shortcuts: return "keyboard.fill"
         case .skipApps: return "nosign"
@@ -39,6 +41,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .behavior: return .purple
         case .appearance: return .indigo
         case .backend: return .teal
+        case .prompts: return .orange
         case .language: return .green
         case .shortcuts: return .pink
         case .skipApps: return .red

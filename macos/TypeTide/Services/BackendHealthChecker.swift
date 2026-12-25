@@ -26,14 +26,15 @@ enum BackendHealthChecker {
         var firstToken: ContinuousClock.Instant?
         do {
             // Fixed synthetic text: health checks never use clipboard or selected content.
-            for try await delta in TranslationService.shared.stream(
+            for try await event in TranslationService.shared.stream(
                 text: "This is a connection test.",
                 from: .english,
                 to: LanguageConfig.sourceLanguage == .english
                     ? LanguageConfig.targetLanguage : LanguageConfig.sourceLanguage,
-                style: .faithful
+                style: .faithful,
+                useCache: false   // a saved result would hide a wrong key or a stopped server
             ) {
-                if !delta.isEmpty, firstToken == nil { firstToken = .now }
+                if case .delta(let delta) = event, !delta.isEmpty, firstToken == nil { firstToken = .now }
             }
             let total = start.duration(to: .now).milliseconds
             let first = firstToken.map { start.duration(to: $0).milliseconds }

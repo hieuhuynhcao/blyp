@@ -26,6 +26,11 @@ final class TranslationPopupModel: ObservableObject {
     @Published var targetLanguage: Language
     /// While pinned, clicking elsewhere keeps the popup open.
     @Published var isPinned = false
+    @Published var prompt = PromptTemplate.general
+    /// False when the backend isn't an LLM, so the popup says prompts don't apply.
+    @Published var usesPrompt = true
+    /// The result is shown but probably isn't a full translation.
+    @Published var warning: String?
 
     /// 复制译文
     var onCopy: (() -> Void)?
@@ -33,8 +38,9 @@ final class TranslationPopupModel: ObservableObject {
     var onReplace: (() -> Void)?
     /// 用户在弹窗里改选目标语言时回调（按新目标重新翻译）
     var onRetarget: ((Language) -> Void)?
-    /// 翻译失败后重试当前请求
+    /// Translate again with the backend, ignoring the cache.
     var onRetry: (() -> Void)?
+    var onPromptChange: ((PromptTemplate) -> Void)?
     /// 弹窗关闭时取消仍在进行的请求
     var onDismiss: (() -> Void)?
 
@@ -48,6 +54,7 @@ final class TranslationPopupModel: ObservableObject {
     func resetTranslation() {
         translation = ""
         errorText = nil
+        warning = nil
         phase = .waiting
     }
 
@@ -101,6 +108,7 @@ struct TranslationPopupView: View {
                 .frame(width: 15, height: 15)
                 .accessibilityHidden(true)
             targetMenu
+            promptMenu
             if model.isTranslating {
                 ProgressView()
                     .controlSize(.mini)
@@ -159,6 +167,48 @@ struct TranslationPopupView: View {
         .accessibilityValue(model.targetLanguage.shortName)
     }
 
+    @ViewBuilder
+    private var promptMenu: some View {
+        if model.onPromptChange == nil {
+            EmptyView()   // nothing to translate, e.g. no text was captured
+        } else if model.usesPrompt {
+            Menu {
+                ForEach(PromptStore.shared.templates) { template in
+                    Button {
+                        guard template != model.prompt else { return }
+                        model.onPromptChange?(template)
+                    } label: {
+                        if template.id == model.prompt.id {
+                            Label(template.name, systemImage: "checkmark")
+                        } else {
+                            Text(template.name)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Text(model.prompt.name).font(.system(size: 12)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                }
+                .padding(.horizontal, 6)
+                .frame(height: Theme.Control.minimumHitSize)
+                .contentShape(.rect)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .help("Translate again with another prompt")
+            .accessibilityLabel("Prompt")
+            .accessibilityValue(model.prompt.name)
+        } else {
+            Text("Apple · no prompt")
+                .font(.system(size: 12))
+                .lineLimit(1)
+                .padding(.horizontal, 6)
+                .help("Apple Translation isn't an LLM, so prompts don't apply. Choose Ollama or an API in Settings → Backend to use them.")
+        }
+    }
+
     private var moreMenu: some View {
         Menu {
             Button("Automatic Size") { PopupController.shared.useAutomaticSize() }
@@ -211,10 +261,13 @@ struct TranslationPopupView: View {
                 }
             } else {
                 let waiting = model.translation.isEmpty
-                TranslationTextView(text: waiting ? model.original : model.translation,
-                                    fontSize: fontSize,
-                                    color: waiting ? Theme.Popup.secondaryText : Theme.Popup.text,
-                                    label: waiting ? "Original text, translating" : "Translation")
+                VStack(spacing: 0) {
+                    if let warning = model.warning { warningBanner(warning) }
+                    TranslationTextView(text: waiting ? model.original : model.translation,
+                                        fontSize: fontSize,
+                                        color: waiting ? Theme.Popup.secondaryText : Theme.Popup.text,
+                                        label: waiting ? "Original text, translating" : "Translation")
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -231,6 +284,24 @@ struct TranslationPopupView: View {
         .padding(.horizontal, Theme.Popup.inset)
     }
 
+    private func warningBanner(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.warning)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.system(size: 11))
+                .foregroundStyle(Color(nsColor: Theme.Popup.text))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Retry") { model.onRetry?() }
+                .buttonStyle(PopupCapsuleButtonStyle(isProminent: true))
+                .font(.system(size: 11))
+        }
+        .padding(8)
+        .background(Theme.warning.opacity(0.14))
+    }
+
     // MARK: Footer
 
     private var footer: some View {
@@ -239,6 +310,12 @@ struct TranslationPopupView: View {
                 .disabled(fontSize <= Theme.Popup.fontSizes.lowerBound)
             iconButton("textformat.size.larger", label: "Larger text", help: "Larger text") { changeFont(by: 1) }
                 .disabled(fontSize >= Theme.Popup.fontSizes.upperBound)
+            if model.errorText == nil, model.onRetry != nil {
+                iconButton("arrow.clockwise", label: "Translate again", help: "Translate again, ignoring the saved result") {
+                    model.onRetry?()
+                }
+                .disabled(model.isTranslating)
+            }
             Spacer(minLength: 4)
             if model.errorText != nil {
                 if model.onRetry != nil {

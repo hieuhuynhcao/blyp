@@ -37,6 +37,7 @@ enum AppleTranslation {
 
 struct AppleTranslationProvider: TranslationProvider {
     let id = "apple"
+    var usesPrompt: Bool { false }
 
     func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in

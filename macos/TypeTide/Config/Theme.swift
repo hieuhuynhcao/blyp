@@ -47,6 +47,7 @@ enum Theme {
         static let sheetRadius = cornerRadius - inset
         static let headerHeight: CGFloat = 40
         static let footerHeight: CGFloat = 44
+        static let warningHeight: CGFloat = 60
         static let textInset = NSSize(width: 12, height: 10)
         static let iconSize: CGFloat = 32
 

@@ -16,6 +16,6 @@ final class TranslationPromptTests: XCTestCase {
 
         XCTAssertTrue(formal.contains("professional, formal tone"))
         XCTAssertTrue(polished.contains("Improve clarity and flow"))
-        XCTAssertTrue(polished.hasSuffix("hello"))
+        XCTAssertTrue(polished.contains(">\nhello\n</source-"))
     }
 }

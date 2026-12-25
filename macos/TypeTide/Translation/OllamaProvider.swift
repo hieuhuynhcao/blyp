@@ -12,6 +12,7 @@ struct OllamaProvider: TranslationProvider {
     let host: String
     let port: Int
     let model: String
+    var cacheIdentity: String { [id, "\(host):\(port)", model].joined(separator: "\u{1F}") }
 
     init(host: String = AppSettings.ollamaHost,
          port: Int = AppSettings.ollamaPort,
@@ -35,7 +36,8 @@ struct OllamaProvider: TranslationProvider {
                     continuation.finish(throwing: TranslationError.notConfigured("Invalid Ollama host"))
                     return
                 }
-                let prompt = TranslationPrompt.plain(request.text, target: request.target, source: request.source, style: request.style)
+                let prompt = TranslationPrompt.plain(request.text, target: request.target, source: request.source, style: request.style,
+                                                     prompt: request.prompt, boundary: request.boundary, isRetry: request.isRetry)
                 do {
                     do {
                         try await performOllamaRequest(

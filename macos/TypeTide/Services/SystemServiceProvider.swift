@@ -34,7 +34,8 @@ class SystemServiceProvider: NSObject {
     private func translate(_ text: String) async -> String {
         do {
             return try await TranslationService.shared.translateFully(
-                text: text, from: nil, to: LanguageConfig.targetLanguage)
+                text: text, from: nil, to: LanguageConfig.targetLanguage,
+                prompt: PromptStore.shared.rewritePrompt)
         } catch {
             return text
         }

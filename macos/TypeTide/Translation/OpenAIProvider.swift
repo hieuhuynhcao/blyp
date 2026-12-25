@@ -13,6 +13,7 @@ struct OpenAIProvider: TranslationProvider {
     let baseURL: String
     let apiKey: String
     let model: String
+    var cacheIdentity: String { [id, baseURL.trimmingTrailingSlash, model].joined(separator: "\u{1F}") }
 
     init(baseURL: String = AppSettings.openAIBaseURL,
          apiKey: String = AppSettings.openAIKey,
@@ -56,8 +57,10 @@ struct OpenAIProvider: TranslationProvider {
                     "stream": true,
                     "temperature": 0.3,
                     "messages": [
-                        ["role": "system", "content": TranslationPrompt.system(target: request.target, source: request.source, style: request.style)],
-                        ["role": "user", "content": request.text]
+                        ["role": "system", "content": TranslationPrompt.system(target: request.target, source: request.source, style: request.style,
+                                                                                    prompt: request.prompt, boundary: request.boundary,
+                                                                                    isRetry: request.isRetry)],
+                        ["role": "user", "content": TranslationPrompt.user(request.text, target: request.target, boundary: request.boundary)]
                     ]
                 ]
                 req.httpBody = try? JSONSerialization.data(withJSONObject: body)

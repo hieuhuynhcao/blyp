@@ -159,11 +159,10 @@ final class TriggerController {
         model.onRetarget = { [weak self, weak model] newTarget in
             guard let self, let model else { return }
             model.targetLanguage = newTarget
-            self.runTranslationStream(text: text, from: dir.from, to: newTarget,
-                                      style: .faithful, into: model)
+            self.runTranslationStream(text: text, from: dir.from, style: .faithful, into: model)
         }
-        runTranslationStream(text: text, from: dir.from, to: dir.to,
-                             style: .faithful, into: model)
+        model.prompt = PromptStore.shared.popupPrompt
+        runTranslationStream(text: text, from: dir.from, style: .faithful, into: model)
     }
 
     /// Close the popup and paste into the app the text came from.
@@ -198,20 +197,29 @@ final class TriggerController {
     }
 
     /// 共用的流式翻译，把结果写入弹窗 model（读 / 改写预览 / 弹窗重定向复用）。
-    private func runTranslationStream(text: String, from: Language?, to: Language,
-                                      style: RewriteStyle, into model: TranslationPopupModel) {
+    /// Target language and prompt come from the popup, where the user can change them.
+    private func runTranslationStream(text: String, from: Language?, style: RewriteStyle,
+                                      into model: TranslationPopupModel, useCache: Bool = true) {
         streamTask?.cancel()
-        model.onRetry = { [weak self, weak model] in
-            guard let self, let model else { return }
-            self.runTranslationStream(text: text, from: from, to: to, style: style, into: model)
-        }
+        prepareRetry(text: text, from: from, style: style, for: model)
+        model.usesPrompt = TranslationService.shared.usesPrompt
         model.resetTranslation()
+        let to = model.targetLanguage, prompt = model.prompt
         streamTask = Task { @MainActor in
             let output = StreamCoalescer { model.appendTranslation($0) }
             do {
-                for try await delta in TranslationService.shared.stream(text: text, from: from, to: to, style: style) {
+                for try await event in TranslationService.shared.stream(text: text, from: from, to: to, style: style,
+                                                                        prompt: prompt, useCache: useCache) {
                     if Task.isCancelled { break }
-                    output.add(delta)
+                    switch event {
+                    case .delta(let delta):
+                        output.add(delta)
+                    case .reset:
+                        output.cancel()
+                        model.resetTranslation()
+                    case .warning(let message):
+                        model.warning = message
+                    }
                 }
                 // A cancelled request must not touch the popup: a newer one may own it.
                 guard !Task.isCancelled else { return output.cancel() }
@@ -223,6 +231,18 @@ final class TriggerController {
                 guard !Task.isCancelled else { return }
                 model.failTranslation((error as? TranslationError)?.errorDescription ?? error.localizedDescription)
             }
+        }
+    }
+
+    private func prepareRetry(text: String, from: Language?, style: RewriteStyle, for model: TranslationPopupModel) {
+        model.onRetry = { [weak self, weak model] in
+            guard let self, let model else { return }
+            self.runTranslationStream(text: text, from: from, style: style, into: model, useCache: false)
+        }
+        model.onPromptChange = { [weak self, weak model] prompt in
+            guard let self, let model else { return }
+            model.prompt = prompt
+            self.runTranslationStream(text: text, from: from, style: style, into: model)
         }
     }
 
@@ -253,12 +273,12 @@ final class TriggerController {
             let dir = targetOverride(for: action).map { (from: Language.detect(in: cap.text), to: $0) }
                 ?? resolveDirection(text: cap.text, mode: AppSettings.rewriteDirection, isWrite: true)
 
-            if AppSettings.rewritePreview {
-                guard isCurrentRewrite(requestID) else { return }
-                // 先预览：弹窗显示译文 + Replace 按钮（顶部可改目标语言）
+            /// 弹窗显示译文 + Replace 按钮（顶部可改目标语言）
+            @MainActor func showPreview() -> TranslationPopupModel {
                 let anchor = PopupPositioner.anchorRect(element: cap.element, range: cap.selectedRange)
                 let model = PopupController.shared.show(original: cap.text, target: dir.to, anchor: anchor, onReplace: nil)
                 let sourceApp = NSWorkspace.shared.frontmostApplication
+                model.prompt = PromptStore.shared.rewritePrompt
                 model.onDismiss = { [weak self] in self?.streamTask?.cancel() }
                 model.onReplace = { [weak self, weak model] in
                     guard let self, self.isCurrentRewrite(requestID),
@@ -271,20 +291,27 @@ final class TriggerController {
                 model.onRetarget = { [weak self, weak model] newTarget in
                     guard let self, let model else { return }
                     model.targetLanguage = newTarget
-                    self.runTranslationStream(text: cap.text, from: dir.from, to: newTarget, style: style, into: model)
+                    self.runTranslationStream(text: cap.text, from: dir.from, style: style, into: model)
                 }
-                runTranslationStream(text: cap.text, from: dir.from, to: dir.to, style: style, into: model)
+                return model
+            }
+
+            if AppSettings.rewritePreview {
+                guard isCurrentRewrite(requestID) else { return }
+                runTranslationStream(text: cap.text, from: dir.from, style: style, into: showPreview())
             } else {
                 // 直接替换
                 do {
                     let translated = try await TranslationService.shared.translateFully(
-                        text: cap.text, from: dir.from, to: dir.to, style: style)
+                        text: cap.text, from: dir.from, to: dir.to, style: style,
+                        prompt: PromptStore.shared.rewritePrompt)
                     guard isCurrentRewrite(requestID) else { return }
                     await TextReplacer.replace(with: translated, selectAll: cap.isWholeField)
                 } catch {
                     guard isCurrentRewrite(requestID) else { return }
-                    let anchor = PopupPositioner.anchorRect(element: cap.element, range: cap.selectedRange)
-                    let model = PopupController.shared.show(original: cap.text, target: dir.to, anchor: anchor, onReplace: nil)
+                    let model = showPreview()
+                    prepareRetry(text: cap.text, from: dir.from, style: style, for: model)
+                    model.usesPrompt = TranslationService.shared.usesPrompt
                     model.failTranslation((error as? TranslationError)?.errorDescription ?? error.localizedDescription)
                 }
             }

@@ -6,6 +6,7 @@ App dịch cá nhân trên thanh menu macOS: bôi đen chữ ở app bất kỳ 
 - macOS 26+, Apple Silicon. Swift, SwiftUI và AppKit, không dùng gói ngoài.
 - Ngôn ngữ mặc định: Anh ↔ Việt.
 - Dịch bằng Apple Translation (mặc định, chạy trên máy), Ollama, hoặc API tương thích OpenAI.
+- Prompt tự chỉnh cho Ollama và API (Settings → Prompts), đổi nhanh ngay trong bảng dịch.
 - Phím tắt mặc định: ⌥D để dịch, ⌥R để viết lại tại chỗ.
 
 ## Build và test

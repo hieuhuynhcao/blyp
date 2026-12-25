@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `--demo short|long|loading|error|icon --backdrop white|black|colors [--dark]`
+/// Development only: `--demo short|long|loading|error|warning|apple|icon|prompts --backdrop white|black|colors [--dark]`
 /// shows the real popup over its own backdrop window, for screenshots.
 @MainActor
 enum PopupDemo {
@@ -15,6 +15,19 @@ enum PopupDemo {
         }
         guard let state = value("--demo") else { return }
         NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
+
+        if state == "prompts" {
+            let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 620, height: 760),
+                                  styleMask: .titled, backing: .buffered, defer: false)
+            window.level = .floating
+            window.contentView = NSHostingView(rootView: PromptsSettingsView())
+            window.orderFrontRegardless()
+            backdrop = window
+            let top = (NSScreen.screens.first?.frame.maxY ?? 0) - window.frame.maxY
+            print("REGION 200,\(Int(top)),620,\(Int(window.frame.height))")
+            fflush(stdout)
+            return
+        }
 
         let visible = NSScreen.main?.visibleFrame ?? .zero
         let area = NSRect(x: visible.midX - 280, y: visible.midY - 270, width: 560, height: 540)
@@ -52,10 +65,17 @@ enum PopupDemo {
             anchor: anchor, onReplace: {}, dismissOnInteraction: false,
             expandingFrom: icon)
         model.onRetry = {}
+        model.onPromptChange = { model.prompt = $0 }
         let sentence = "Mô hình tổng hợp gồm các bảng sau. Bộ lọc phải tải từ bộ nhớ đệm. "
         switch state {
         case "short": model.appendTranslation("Bạn nên dùng chế độ lưu trữ nào cho Date và Product?"); model.finishTranslation()
         case "long": model.appendTranslation(String(repeating: sentence, count: 30)); model.finishTranslation()
+        case "warning":
+            model.appendTranslation("Dual"); model.finishTranslation()
+            model.warning = TranslationError.incompleteMessage
+        case "apple":
+            model.usesPrompt = false
+            model.appendTranslation("Bạn nên dùng chế độ lưu trữ nào cho Date và Product?"); model.finishTranslation()
         case "error": model.failTranslation("Can't reach Ollama. Start Ollama and verify 127.0.0.1:11434.")
         default: break
         }

@@ -28,35 +28,66 @@ final class TranslationService {
         }
     }
 
+    /// Whether the selected backend is an LLM that follows prompts.
+    var usesPrompt: Bool { currentProvider().usesPrompt }
+
     /// 流式翻译。命中缓存时一次性 yield 全文；否则边流边累积，结束后写缓存。
-    func stream(text: String, from: Language?, to: Language, style: RewriteStyle = .faithful) -> AsyncThrowingStream<String, Error> {
+    /// A reply that looks like an answer or is badly cut short is retried once, then flagged and not cached.
+    func stream(text: String, from: Language?, to: Language, style: RewriteStyle = .faithful,
+                prompt: PromptTemplate = .general, useCache: Bool = true) -> AsyncThrowingStream<TranslationEvent, Error> {
         let provider = currentProvider()
-        let cacheKey = TranslationCache.shared.key(backend: provider.id, from: from, to: to, text: "\(style.rawValue)|\(text)")
+        let cacheKey = TranslationCache.shared.key(backend: provider.cacheIdentity,
+                                                   prompt: provider.usesPrompt ? prompt : nil,
+                                                   from: from, to: to, style: style, format: "plain", text: text)
         let characterCount = text.count
 
         return AsyncThrowingStream { continuation in
             let start = ContinuousClock.now
-            if let cached = TranslationCache.shared.value(for: cacheKey) {
-                continuation.yield(cached)
+            if useCache, let cached = TranslationCache.shared.value(for: cacheKey) {
+                continuation.yield(.delta(cached))
                 continuation.finish()
                 Self.recordTranslation(outcome: "cacheHit", provider: provider.id, start: start,
                                        firstToken: start, characterCount: characterCount)
                 return
             }
             let task = Task {
-                var full = ""
                 var firstToken: ContinuousClock.Instant?
-                do {
-                    for try await delta in provider.stream(.init(text: text, source: from, target: to, style: style)) {
+                @MainActor func attempt(isRetry: Bool) async throws -> String {
+                    let request = TranslationRequest(text: text, source: from, target: to, style: style,
+                                                     prompt: prompt, isRetry: isRetry)
+                    var full = ""
+                    for try await delta in provider.stream(request) {
                         if firstToken == nil { firstToken = .now }
                         full += delta
-                        continuation.yield(delta)
+                        continuation.yield(.delta(delta))
                     }
-                    let cleaned = full.trimmingCharacters(in: .whitespacesAndNewlines)
+                    try Task.checkCancellation()
+                    let trimmed = full.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let cleaned = TranslationPrompt.removingTags(trimmed, boundary: request.boundary)
                     guard !cleaned.isEmpty else { throw TranslationError.empty }
-                    TranslationCache.shared.set(cleaned, for: cacheKey)
+                    if cleaned != trimmed {
+                        continuation.yield(.reset)
+                        continuation.yield(.delta(cleaned))
+                    }
+                    return cleaned
+                }
+                @MainActor func isSuspicious(_ output: String) -> Bool {
+                    provider.usesPrompt && OutputCheck.looksIncomplete(source: text, output: output)
+                }
+                do {
+                    var result = try await attempt(isRetry: false)
+                    if isSuspicious(result) {
+                        continuation.yield(.reset)
+                        result = try await attempt(isRetry: true)
+                    }
+                    let failed = isSuspicious(result)
+                    if failed {
+                        continuation.yield(.warning(TranslationError.incompleteMessage))
+                    } else {
+                        TranslationCache.shared.set(result, for: cacheKey)
+                    }
                     continuation.finish()
-                    Self.recordTranslation(outcome: "success", provider: provider.id, start: start,
+                    Self.recordTranslation(outcome: failed ? "incomplete" : "success", provider: provider.id, start: start,
                                            firstToken: firstToken, characterCount: characterCount)
                 } catch is CancellationError {
                     continuation.finish(throwing: CancellationError())
@@ -74,10 +105,16 @@ final class TranslationService {
     }
 
     /// 一次性翻译（用于改写：需要完整结果再替换）。
-    func translateFully(text: String, from: Language?, to: Language, style: RewriteStyle = .faithful) async throws -> String {
+    /// Throws `.incomplete` instead of returning a result that would silently replace the user's text.
+    func translateFully(text: String, from: Language?, to: Language, style: RewriteStyle = .faithful,
+                        prompt: PromptTemplate = .general) async throws -> String {
         var full = ""
-        for try await delta in stream(text: text, from: from, to: to, style: style) {
-            full += delta
+        for try await event in stream(text: text, from: from, to: to, style: style, prompt: prompt) {
+            switch event {
+            case .delta(let delta): full += delta
+            case .reset: full = ""
+            case .warning: throw TranslationError.incomplete
+            }
         }
         try Task.checkCancellation()
         let cleaned = full.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -45,6 +45,8 @@ struct SettingsView: View {
                     AppearanceSettingsView()
                 case .backend:
                     BackendSettingsView()
+                case .prompts:
+                    PromptsSettingsView()
                 case .language:
                     LanguageSettingsView()
                 case .shortcuts:

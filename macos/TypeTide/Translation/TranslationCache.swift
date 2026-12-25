@@ -2,9 +2,10 @@
 //  TranslationCache.swift
 //  TypeTide
 //
-//  简单 LRU 缓存，key = backend|from|to|text。
+//  简单 LRU 缓存，仅在内存中。
 //
 
+import CryptoKit
 import Foundation
 
 final class TranslationCache {
@@ -19,8 +20,13 @@ final class TranslationCache {
         self.capacity = max(1, capacity)
     }
 
-    func key(backend: String, from: Language?, to: Language, text: String) -> String {
-        "\(backend)|\(from?.rawValue ?? "auto")|\(to.rawValue)|\(text)"
+    /// Everything that can change the result. `backend` is the provider's `cacheIdentity`, which never holds
+    /// an API key; `prompt` is nil for engines that don't use one.
+    func key(backend: String, prompt: PromptTemplate?, from: Language?, to: Language,
+             style: RewriteStyle, format: String, text: String) -> String {
+        let promptHash = prompt.map { SHA256.hash(data: Data($0.instructions.utf8)).description } ?? "none"
+        return [backend, promptHash, from?.rawValue ?? "auto", to.rawValue, style.rawValue, format, text]
+            .joined(separator: "\u{1F}")
     }
 
     func value(for key: String) -> String? {
