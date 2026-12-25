@@ -163,6 +163,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 #if BENCHMARK
         Benchmark.run()
+#elseif !DEBUG
+        UpdateChecker.shared.start()
 #endif
     }
 
@@ -208,6 +210,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func rebuildStatusMenu() {
         statusMenu.removeAllItems()
 
+        if let version = UpdateChecker.shared.newVersion {
+            let update = NSMenuItem(title: tr("Blyp %@ is available…", version), action: #selector(openDownloadPage), keyEquivalent: "")
+            update.target = self
+            update.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)
+            statusMenu.addItem(update)
+            statusMenu.addItem(.separator())
+        }
+
         let enabled = NSMenuItem(title: AppSettings.isEnabled ? tr("Blyp is On") : tr("Blyp is Off"),
                                  action: #selector(toggleEnabled), keyEquivalent: "")
         enabled.target = self
@@ -245,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func openSettings() { SettingsOpener.open() }
+    @objc private func openDownloadPage() { UpdateChecker.shared.openDownloadPage() }
     @objc private func quitApp() { NSApp.terminate(nil) }
 
     func menuWillOpen(_ menu: NSMenu) { rebuildStatusMenu() }

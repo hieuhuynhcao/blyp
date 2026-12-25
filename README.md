@@ -13,6 +13,12 @@ App dịch cá nhân trên thanh menu macOS: bôi đen chữ ở app bất kỳ 
 - Giữ đoạn, danh sách, tiêu đề, bảng, đậm/nghiêng và link khi dịch, copy và thay chữ. Tắt được trong Settings → Behavior → Keep formatting.
 - Phím tắt mặc định: ⌥D để dịch, ⌥R để viết lại tại chỗ.
 
+## Cài đặt
+
+Tải bản mới nhất ở trang [Releases](https://github.com/hieuhuynhcao/blyp/releases/latest), rồi làm theo [hướng dẫn cài đặt](docs/install.md). Cần macOS 26 trở lên và máy Apple Silicon. App chưa được Apple xác nhận nên macOS sẽ chặn ở lần mở đầu.
+
+Mỗi ngày một lần, Blyp hỏi GitHub xem có bản mới không và chỉ hiện thông báo. Tắt được trong mục Chung.
+
 ## Tương thích định dạng
 
 | App | Đọc | Thay chữ (Replace) |
@@ -35,4 +41,4 @@ xcodebuild -project macos/TypeTide.xcodeproj -scheme TypeTide \
 
 ## Nguồn gốc
 
-Blyp được fork từ [TypeTide](https://github.com/everettjf/typetide), © 2026 AtomSprout, giấy phép MIT (xem [LICENSE](LICENSE)). Thư mục `windows/` và phần lớn `docs/` là của bản gốc, Blyp không sửa.
+Blyp được fork từ [TypeTide](https://github.com/everettjf/typetide), © 2026 AtomSprout, giấy phép MIT (xem [LICENSE](LICENSE)). Thư mục `windows/`, `README.zh-CN.md` và phần lớn `docs/` là của bản gốc, Blyp không sửa.

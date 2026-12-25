@@ -79,29 +79,12 @@ cd windows
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ```
 
-## Releases
+## Releases (Blyp, macOS only)
 
-Both platforms share ONE version: the root `VERSION` file, synced everywhere by
-`scripts/bump-version.sh` (default patch+1; `--minor` / `--major` / explicit).
-It writes pbxproj MARKETING_VERSION, windows CMakeLists/rc/manifest — when
-touching the manifest remember only the app's own assemblyIdentity may change;
-the Common-Controls `version="6.0.0.0"` must stay or the exe fails SxS at start.
-
-Release per platform, either order, onto the same `vX.Y.Z` tag:
-- `scripts/release-windows.ps1` (on Windows) → builds via
-  `windows/scripts/build-release.ps1` (Release exe + self-test gate + Inno
-  Setup installer from `windows/installer/TypeTide.iss` + portable zip), then
-  `gh release create`-if-missing + upload.
-- `scripts/release-macos.sh` (on a Mac) → notarized DMG via
-  `macos/scripts/build-release.sh`, then create-if-missing + upload
-  `TypeTide-X.Y.Z.dmg`.
-Both need `gh auth login` once. `UpdateChecker` (both apps) reads
-`releases/latest` at `everettjf/typetide`.
-
-Keep `README.md` free of the app's release version — link to `../../releases`,
-refer to artifacts as `TypeTide-Setup-x.y.z.exe` / `build/TypeTide.dmg` style,
-never a pinned literal version. Platform/dependency versions (macOS 26+,
-Windows 10+, Swift 5.9+, C++20) are fine.
+- Write the notes under `## X.Y.Z` in `CHANGELOG.md`, commit, run `scripts/release.sh X.Y.Z`, try the DMG, then `scripts/release.sh publish`. Never publish without the owner's approval.
+- The version lives in `project.pbxproj` only. The root `VERSION` file and `scripts/release-windows.ps1` belong to the unmodified Windows app.
+- Releases are signed ad hoc. Never upload a build signed with an Apple Development certificate: its signature contains the owner's email.
+- `UpdateChecker` reads `releases/latest` of `hieuhuynhcao/blyp` at most once a day, never right at launch, and only shows a link.
 
 ## Current Product Priorities
 

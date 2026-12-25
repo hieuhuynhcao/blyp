@@ -17,7 +17,19 @@ struct SettingsView: View {
     @AppStorage(AppLanguage.key) private var language = AppLanguage.vietnamese.rawValue
     @AppStorage(AppSettings.Keys.hasCompletedFirstLaunch) private var hasCompletedFirstLaunch = false
 
+    @ObservedObject private var updates = UpdateChecker.shared
+
     var body: some View {
+        VStack(spacing: 0) {
+            if let version = updates.newVersion { UpdateBanner(version: version) }
+            content
+        }
+        .id(language)   // every text is read again
+        .frame(minWidth: 780, minHeight: 560)
+        .onChange(of: language) { _, _ in SettingsOpener.languageChanged() }
+    }
+
+    private var content: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 0) {
                 List(PreferencesSection.allCases, selection: $selection) { section in
@@ -66,9 +78,26 @@ struct SettingsView: View {
                 }
             }
         }
-        .id(language)   // every text is read again
-        .frame(minWidth: 780, minHeight: 560)
-        .onChange(of: language) { _, _ in SettingsOpener.languageChanged() }
+    }
+}
+
+private struct UpdateBanner: View {
+    let version: String
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.small) {
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundStyle(Theme.accent)
+                .accessibilityHidden(true)
+            Text(tr("Blyp %@ is available.", version))
+            Spacer()
+            Button(tr("Download")) { UpdateChecker.shared.openDownloadPage() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+        }
+        .padding(.horizontal, Theme.Spacing.large)
+        .padding(.vertical, Theme.Spacing.small)
+        .background(Theme.accentSoft)
     }
 }
 

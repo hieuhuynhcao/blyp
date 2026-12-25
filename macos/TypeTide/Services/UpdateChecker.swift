@@ -1,0 +1,109 @@
+import AppKit
+import Combine
+
+/// Asks GitHub for the latest version number at most once a day, and only tells the user: it never downloads or installs.
+@MainActor
+final class UpdateChecker: ObservableObject {
+    static let shared = UpdateChecker()
+
+    enum Key {
+        static let automatic = "checksForUpdates"
+        static let lastCheck = "lastUpdateCheck"
+        static let latest = "latestVersion"
+    }
+    enum Status { case idle, checking, upToDate, failed }
+    typealias Fetch = (URL) async throws -> (Data, Int)
+
+    /// Fixed, so a changed answer from the server can't send the user elsewhere.
+    static let downloadPage = URL(string: "https://github.com/hieuhuynhcao/blyp/releases/latest")!
+    private static let endpoint = URL(string: "https://api.github.com/repos/hieuhuynhcao/blyp/releases/latest")!
+    private static let day: TimeInterval = 24 * 60 * 60
+
+    @Published private(set) var newVersion: String?
+    @Published private(set) var status = Status.idle
+
+    private let defaults: UserDefaults
+    private let current: String
+    private let fetch: Fetch
+    private var schedule: Task<Void, Never>?
+
+    init(defaults: UserDefaults = .standard,
+         current: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0",
+         fetch: @escaping Fetch = UpdateChecker.request) {
+        self.defaults = defaults
+        self.current = current
+        self.fetch = fetch
+        // Found on an earlier run and still not installed.
+        newVersion = defaults.string(forKey: Key.latest).flatMap { Self.isNewer($0, than: current) ? $0 : nil }
+    }
+
+    var isAutomatic: Bool { defaults.object(forKey: Key.automatic) as? Bool ?? true }
+
+    /// Never at launch: the first check waits a few minutes, then one task sleeps until the next is due.
+    func start() {
+        guard schedule == nil else { return }
+        schedule = Task {
+            try? await Task.sleep(for: .seconds(180))
+            while !Task.isCancelled {
+                var wait = Self.day
+                if isAutomatic {
+                    wait = timeUntilDue()
+                    if wait <= 0 { wait = await check() ? Self.day : 60 * 60 }
+                }
+                try? await Task.sleep(for: .seconds(wait), tolerance: .seconds(60))
+            }
+        }
+    }
+
+    func timeUntilDue(now: Date = .now) -> TimeInterval {
+        guard let last = defaults.object(forKey: Key.lastCheck) as? Date, last <= now else { return 0 }
+        return Self.day - now.timeIntervalSince(last)
+    }
+
+    @discardableResult
+    func check() async -> Bool {
+        guard status != .checking else { return true }
+        status = .checking
+        do {
+            let (data, code) = try await fetch(Self.endpoint)
+            // 404: nothing has been released yet.
+            let latest = code == 404 ? current : try Self.version(in: data, status: code)
+            defaults.set(Date.now, forKey: Key.lastCheck)
+            defaults.set(latest, forKey: Key.latest)
+            newVersion = Self.isNewer(latest, than: current) ? latest : nil
+            status = .upToDate
+            return true
+        } catch {
+            status = .failed
+            return false
+        }
+    }
+
+    func openDownloadPage() { NSWorkspace.shared.open(Self.downloadPage) }
+
+    static func version(in data: Data, status: Int) throws -> String {
+        struct Release: Decodable { let tag_name: String }
+        guard status == 200 else { throw URLError(.badServerResponse) }
+        let tag = try JSONDecoder().decode(Release.self, from: data).tag_name
+        guard let match = tag.wholeMatch(of: /v?([0-9]{1,6}(?:\.[0-9]{1,6}){0,3})/) else { throw URLError(.cannotParseResponse) }
+        return String(match.1)
+    }
+
+    static func isNewer(_ version: String, than current: String) -> Bool {
+        func parts(_ text: String) -> [Int] {
+            let numbers = text.split(separator: ".").map { Int($0) ?? 0 }
+            return numbers + Array(repeating: 0, count: max(0, 4 - numbers.count))
+        }
+        return parts(current).lexicographicallyPrecedes(parts(version))
+    }
+
+    private static func request(_ url: URL) async throws -> (Data, Int) {
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        // Ephemeral: no cookies or cache left on disk.
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: request)
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+}

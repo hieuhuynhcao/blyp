@@ -10,8 +10,21 @@ struct GeneralSettingsView: View {
     @AppStorage(AppLanguage.key) private var language = AppLanguage.vietnamese.rawValue
     @AppStorage(AppSettings.Keys.showsInDock) private var showsInDock = true
     @AppStorage(AppSettings.Keys.enabled) private var isEnabled = true
+    @AppStorage(UpdateChecker.Key.automatic) private var checksForUpdates = true
+    @ObservedObject private var updates = UpdateChecker.shared
     @State private var hasPermission = AccessibilityPermission.isGranted
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
+
+    private var updateMessage: String? {
+        switch updates.status {
+        case .checking: tr("Checking…")
+        case .failed: tr("Can't check for new versions. Try again later.")
+        case .idle, .upToDate:
+            if let version = updates.newVersion { tr("Blyp %@ is available.", version) }
+            else if updates.status == .upToDate { tr("Blyp is up to date.") }
+            else { nil }
+        }
+    }
 
     var body: some View {
         Form {
@@ -81,6 +94,21 @@ struct GeneralSettingsView: View {
                 Button(tr("Open the Guide Again")) { openGuide() }
             } header: {
                 SettingsSectionHeader(symbol: "book.fill", color: .purple, title: tr("How to use"))
+            }
+
+            Section {
+                Toggle(isOn: $checksForUpdates) {
+                    SettingsLabel(symbol: "arrow.triangle.2.circlepath", color: .blue, title: tr("Check for new versions automatically"))
+                }
+                HStack {
+                    if let message = updateMessage { Text(message).foregroundStyle(.secondary) }
+                    Spacer()
+                    Button(tr("Check Now")) { Task { await updates.check() } }
+                        .disabled(updates.status == .checking)
+                }
+                SettingsNote(text: tr("Once a day, Blyp asks GitHub for the latest version number. Nothing you translate is sent."))
+            } header: {
+                SettingsSectionHeader(symbol: "arrow.down.circle.fill", color: .blue, title: tr("Updates"))
             }
         }
         .settingsPage(tr("General"))

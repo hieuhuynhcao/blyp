@@ -1,0 +1,63 @@
+#!/bin/bash
+# Make and publish a Blyp release. Runs on an Apple Silicon Mac.
+#
+#   scripts/release.sh 1.0.1      set the version, test, build, and make build/release/Blyp-1.0.1.dmg
+#   scripts/release.sh publish    tag, push and create the GitHub release from that DMG
+#
+# First write what changed under "## 1.0.1" in CHANGELOG.md and commit everything.
+# The app is signed ad hoc: no certificate, so no name or email inside it, but macOS
+# blocks the first launch and asks for the Accessibility permission again after each update.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+REPO=hieuhuynhcao/blyp
+OUT=build/release
+PROJECT=macos/TypeTide.xcodeproj
+PBX=$PROJECT/project.pbxproj
+
+die() { echo "error: $*" >&2; exit 1; }
+[ -z "$(git status --porcelain)" ] || die "commit your changes first"
+notes() { awk -v v="## $1" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md; }
+
+if [ "${1:-}" = publish ]; then
+    [ -f $OUT/version ] || die "build a release first"
+    VERSION=$(cat $OUT/version)
+    [ "$(cat $OUT/commit)" = "$(git rev-parse HEAD)" ] || die "the code changed since $VERSION was built; build it again"
+    git tag "v$VERSION"
+    git push origin HEAD "v$VERSION"
+    { notes "$VERSION"; printf '\n---\n'; cat docs/install.md; } > $OUT/notes.md
+    gh release create "v$VERSION" "$OUT/Blyp-$VERSION.dmg" --repo $REPO --title "Blyp $VERSION" --notes-file $OUT/notes.md
+    exit
+fi
+
+VERSION=${1:-}
+[[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "usage: scripts/release.sh 1.0.1 | publish"
+[ -n "$(notes "$VERSION" | tr -d '[:space:]')" ] || die "CHANGELOG.md has no notes under '## $VERSION'"
+git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null && die "v$VERSION already exists"
+
+BUILD=$(sed -n 's/.*CURRENT_PROJECT_VERSION = \([0-9]*\);.*/\1/p' $PBX | head -1)
+sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = $VERSION;/; s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $((BUILD + 1));/" $PBX
+trap 'git checkout -q -- $PBX; echo "stopped; the version was put back" >&2' ERR
+
+rm -rf $OUT && mkdir -p $OUT/dmg
+echo "testing…"
+xcodebuild -project $PROJECT -scheme TypeTide -configuration Debug -destination 'platform=macOS' \
+    -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= test > $OUT/test.log 2>&1
+echo "building…"
+xcodebuild -project $PROJECT -scheme TypeTide -configuration Release -destination 'platform=macOS,arch=arm64' \
+    -derivedDataPath build/Release CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build > $OUT/build.log 2>&1
+
+APP=$OUT/dmg/Blyp.app
+ditto --norsrc --noextattr --noacl build/Release/Build/Products/Release/Blyp.app $APP
+codesign --verify --strict $APP
+codesign -dvv $APP 2>&1 | grep '^Signature=adhoc' >/dev/null
+[ "$(plutil -extract CFBundleShortVersionString raw $APP/Contents/Info.plist)" = "$VERSION" ]
+macos/scripts/check-runtime-compatibility.sh $APP
+ln -s /Applications $OUT/dmg/Applications
+hdiutil create -quiet -volname "Blyp $VERSION" -srcfolder $OUT/dmg -fs HFS+ -format UDZO $OUT/Blyp-$VERSION.dmg
+
+[ -z "$(git status --porcelain)" ] || git commit -qam "Version $VERSION"
+trap - ERR
+echo "$VERSION" > $OUT/version
+git rev-parse HEAD > $OUT/commit
+echo "ready: $OUT/Blyp-$VERSION.dmg. Try it, then run: scripts/release.sh publish"

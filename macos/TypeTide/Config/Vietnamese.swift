@@ -2,6 +2,16 @@
 nonisolated enum Vietnamese {
     static let strings: [String: String] = [
         "Unknown": "Không rõ",
+        "Blyp %@ is available…": "Đã có Blyp %@…",
+        "Blyp %@ is available.": "Đã có bản Blyp %@.",
+        "Download": "Tải bản mới",
+        "Check for new versions automatically": "Tự kiểm tra bản mới",
+        "Check Now": "Kiểm tra ngay",
+        "Once a day, Blyp asks GitHub for the latest version number. Nothing you translate is sent.": "Mỗi ngày một lần, Blyp hỏi GitHub số phiên bản mới nhất. Nội dung bạn dịch không được gửi đi.",
+        "Updates": "Cập nhật",
+        "Checking…": "Đang kiểm tra…",
+        "Can't check for new versions. Try again later.": "Không kiểm tra được bản mới. Hãy thử lại sau.",
+        "Blyp is up to date.": "Bạn đang dùng bản mới nhất.",
         "Version %@ (%@)": "Phiên bản %@ (%@)",
         "Select text to translate, or rewrite your own writing in place, in any app.":
             "Bôi đen chữ để dịch, hoặc viết lại ngay tại chỗ, trong mọi app.",
