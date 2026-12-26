@@ -15,6 +15,7 @@ enum PopupDemo {
             arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
         }
         guard let state = value("--demo") else { return }
+        print("REDUCE_TRANSPARENCY \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)")
         NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
 
         if state == "settings" {

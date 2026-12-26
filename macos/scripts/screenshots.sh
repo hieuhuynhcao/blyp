@@ -17,7 +17,7 @@ shot() {
     screencapture -x -R "$region" "$OUT/$name.png"
     [ -s "$OUT/$name.png" ] || { echo "$name: this machine can't take pictures" >&2; exit 1; }
     kill $pid; wait $pid 2>/dev/null || true
-    echo "$name $region"
+    echo "$name $region $(grep REDUCE_TRANSPARENCY "$LOG")"
 }
 for mode in light dark; do
     dark=; [ $mode = dark ] && dark=--dark

@@ -104,7 +104,11 @@ jobs:
         run: ./macos/scripts/probe-session.sh "$RUNNER_TEMP/app/Blyp.app"
       - name: Pictures
         if: ${{ !cancelled() }}
-        run: ./macos/scripts/screenshots.sh "$RUNNER_TEMP/app/Blyp.app" "$RUNNER_TEMP/pictures"
+        run: |
+          ./macos/scripts/screenshots.sh "$RUNNER_TEMP/app/Blyp.app" "$RUNNER_TEMP/pictures/as-is"
+          # GitHub's machines may reduce transparency, which hides the blur.
+          defaults write com.apple.universalaccess reduceTransparency -bool false
+          ./macos/scripts/screenshots.sh "$RUNNER_TEMP/app/Blyp.app" "$RUNNER_TEMP/pictures/transparent"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
