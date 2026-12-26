@@ -31,7 +31,7 @@ enum TranslationError: LocalizedError {
         case .incomplete: return "incomplete"
         case .network(let message):
             // Blyp's own messages follow the interface language.
-            if message == Endpoint.timedOut { return "timeout" }
+            if [Endpoint.timedOut, AppleTranslation.timedOut].contains(message) { return "timeout" }
             if [Endpoint.offline, Endpoint.interrupted].contains(message) { return "connectivity" }
             let lower = message.lowercased()
             if lower.contains("timed out") || lower.contains("timeout") { return "timeout" }

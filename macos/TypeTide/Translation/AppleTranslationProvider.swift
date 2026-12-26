@@ -19,6 +19,13 @@ enum AppleTranslation {
         await LanguageAvailability().status(from: locale(for: source), to: locale(for: target))
     }
 
+    static var translator: AppleTranslator {
+        if #available(macOS 26, *), !Compatibility.forcesMacOS15 { return DirectTranslator() }
+        return WindowTranslator()
+    }
+
+    static var timedOut: String { tr("Apple Translation didn't answer in time. Try again.") }
+
     /// Why a pair can't be translated right now; nil when it is ready.
     static func problem(_ status: LanguageAvailability.Status, from source: Language, to target: Language) -> String? {
         let pair = "\(tr(source.promptName)) → \(tr(target.promptName))"
@@ -74,25 +81,19 @@ struct AppleTranslationProvider: TranslationProvider {
         if let problem = AppleTranslation.problem(status, from: source, to: first.target) {
             throw TranslationError.notConfigured(problem)
         }
-        guard #available(macOS 26, *), !Compatibility.forcesMacOS15 else {
-            // Not reachable by users: the macOS 15 session comes with the next change.
-            throw TranslationError.notConfigured(tr("Apple Translation isn't available for %@.", "macOS 15"))
-        }
-        let session = TranslationSession(installedSource: AppleTranslation.locale(for: source),
-                                         target: AppleTranslation.locale(for: first.target))
         do {
             var results = requests.map(\.text)
             // Pieces already in the target language stay word for word: Apple would rephrase them.
             var pending = results.indices.filter { source.share(of: results[$0], versus: first.target) > 0 }
             if pending.isEmpty { pending = Array(results.indices) }
-            let responses = try await session.translations(from: pending.map {
-                .init(sourceText: results[$0], clientIdentifier: String($0))
-            })
+            let translated = try await AppleTranslation.translator.translate(pending.map { results[$0] },
+                                                                             from: AppleTranslation.locale(for: source),
+                                                                             to: AppleTranslation.locale(for: first.target))
             try Task.checkCancellation()
-            for response in responses {
-                if let index = response.clientIdentifier.flatMap({ Int($0) }) { results[index] = response.targetText }
-            }
+            for (index, text) in zip(pending, translated) { results[index] = text }
             return results
+        } catch let error as TranslationError {
+            throw error
         } catch {
             try Task.checkCancellation()
             throw TranslationError.network(error.localizedDescription)

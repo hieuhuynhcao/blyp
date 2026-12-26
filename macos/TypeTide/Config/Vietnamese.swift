@@ -421,6 +421,7 @@ nonisolated enum Vietnamese {
             "Chưa tải gói ngôn ngữ của Apple cho %@. Hãy tải trong Cài đặt → LLM rồi thử lại.",
         "Apple Translation doesn't support %@. Choose another language, or use Ollama or an API backend.":
             "Apple Translation không hỗ trợ %@. Hãy chọn ngôn ngữ khác, hoặc dùng Ollama hay một LLM cloud.",
+        "Apple Translation didn't answer in time. Try again.": "Apple Translation không trả lời kịp. Hãy thử lại.",
         "Apple Translation isn't available for %@.": "Apple Translation không dùng được cho %@.",
         "Apple Translation supports the Faithful style only. Choose Faithful in Behavior settings, or use Ollama or an API backend for other styles.":
             "Apple Translation chỉ hỗ trợ kiểu Sát nghĩa. Hãy chọn Sát nghĩa trong mục Cách hoạt động, hoặc dùng Ollama hay một LLM cloud cho kiểu khác.",
