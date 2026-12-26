@@ -23,6 +23,8 @@ final class UpdateCheckerTests: XCTestCase {
         XCTAssertTrue(UpdateChecker.isNewer("1.0.0", than: "0.1.22"))
         XCTAssertFalse(UpdateChecker.isNewer("1.0", than: "1.0.0"))
         XCTAssertFalse(UpdateChecker.isNewer("1.0.0", than: "1.0.1"))
+        XCTAssertTrue(UpdateChecker.isNewer("1.1.0", than: "1.1.0-beta.1"), "beta users hear about the final version")
+        XCTAssertFalse(UpdateChecker.isNewer("1.0.1", than: "1.1.0-beta.1"))
     }
 
     func testNewVersionIsShownAndRememberedUntilInstalled() async {

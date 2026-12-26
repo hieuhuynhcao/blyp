@@ -1,5 +1,16 @@
 # Thay đổi
 
+## 1.1.0-beta.1
+
+**Bản thử cho macOS 15.** Bản này chưa được thử đầy đủ trên máy macOS 15 thật, nên có thể còn lỗi. Nếu máy bạn chạy macOS 26 trở lên, hãy dùng [bản chính thức](https://github.com/hieuhuynhcao/blyp/releases/latest).
+
+- Chạy được từ macOS 15.
+- Trên macOS 15, bảng dịch dùng nền mờ. Liquid Glass chỉ có từ macOS 26.
+- Lần đầu dùng Apple Translation, vào **Cài đặt → LLM** và bấm **Tải ngôn ngữ…**.
+- Khi có bản 1.1.0 chính thức, Blyp sẽ báo cho bạn.
+
+Gặp lỗi? [Báo tại đây](https://github.com/hieuhuynhcao/blyp/issues), kèm phiên bản macOS và app bạn đang dịch.
+
 ## 1.0.1
 
 - ⌥R không còn dán nhầm chỗ: nếu bạn đổi sang app hoặc ô nhập khác trong lúc chờ dịch, Blyp hiện bản dịch trong bảng để bạn tự Thay chữ hoặc Sao chép.

@@ -89,10 +89,12 @@ final class UpdateChecker: ObservableObject {
         return String(match.1)
     }
 
+    /// GitHub's latest release is never a beta, but the installed app can be: 1.1.0 is newer than 1.1.0-beta.1.
     static func isNewer(_ version: String, than current: String) -> Bool {
         func parts(_ text: String) -> [Int] {
-            let numbers = text.split(separator: ".").map { Int($0) ?? 0 }
-            return numbers + Array(repeating: 0, count: max(0, 4 - numbers.count))
+            let pieces = text.split(separator: "-", maxSplits: 1)
+            let numbers = (pieces.first ?? "").split(separator: ".").map { Int($0) ?? 0 }
+            return numbers + Array(repeating: 0, count: max(0, 4 - numbers.count)) + [pieces.count > 1 ? 0 : 1]
         }
         return parts(current).lexicographicallyPrecedes(parts(version))
     }

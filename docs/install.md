@@ -1,6 +1,6 @@
 ## Cài đặt
 
-Cần macOS 26 trở lên và máy Mac Apple Silicon (M1 trở lên).
+Cần macOS 15 trở lên và máy Mac Apple Silicon (M1 trở lên).
 
 1. Mở file `.dmg`, kéo **Blyp** vào **Applications**, rồi mở Blyp từ Applications.
 2. Nếu macOS chặn, bấm **Done** (đừng bấm **Move to Trash**). Vào **System Settings → Privacy & Security**, kéo xuống mục **Security** và bấm **Open Anyway**.

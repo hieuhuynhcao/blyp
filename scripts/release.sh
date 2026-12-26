@@ -2,6 +2,7 @@
 # Make and publish a Blyp release. Runs on an Apple Silicon Mac.
 #
 #   scripts/release.sh 1.0.1      set the version, test, build, and make build/release/Blyp-1.0.1.dmg
+#   scripts/release.sh 1.1.0-beta.1   the same for a beta, which GitHub shows as a pre-release
 #   scripts/release.sh publish    tag, push and create the GitHub release from that DMG
 #
 # First write what changed under "## 1.0.1" in CHANGELOG.md and commit everything.
@@ -47,12 +48,14 @@ if [ "${1:-}" = publish ]; then
     git tag "v$VERSION"
     git push origin HEAD "v$VERSION"
     { notes "$VERSION"; printf '\n---\n'; cat docs/install.md; } > $OUT/notes.md
-    gh release create "v$VERSION" "$OUT/Blyp-$VERSION.dmg" --repo $REPO --title "Blyp $VERSION" --notes-file $OUT/notes.md
+    # A pre-release is never the latest one, so the app doesn't announce it.
+    KIND=(--latest); [[ $VERSION == *-* ]] && KIND=(--prerelease --latest=false)
+    gh release create "v$VERSION" "$OUT/Blyp-$VERSION.dmg" --repo $REPO --title "Blyp $VERSION" --notes-file $OUT/notes.md "${KIND[@]}"
     exit
 fi
 
 VERSION=${1:-}
-[[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "usage: scripts/release.sh 1.0.1 | publish"
+[[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || die "usage: scripts/release.sh 1.0.1 | publish"
 [ -n "$(notes "$VERSION" | tr -d '[:space:]')" ] || die "CHANGELOG.md has no notes under '## $VERSION'"
 git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null && die "v$VERSION already exists"
 
