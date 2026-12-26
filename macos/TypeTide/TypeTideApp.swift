@@ -156,6 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 #if DEBUG
         PopupDemo.runIfRequested()
+        SessionProbe.runIfRequested()
 #endif
 
 #if !BENCHMARK

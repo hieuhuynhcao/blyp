@@ -83,13 +83,14 @@ final class HiddenTranslationWindow: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    static func open(from source: Locale.Language, to target: Locale.Language, work: @escaping WindowTranslator.Work) -> () -> Void {
+    static func open(from source: Locale.Language, to target: Locale.Language, alpha: CGFloat = 0,
+                     work: @escaping WindowTranslator.Work) -> () -> Void {
         let corner = NSScreen.main?.visibleFrame.origin ?? .zero
         let window = HiddenTranslationWindow(contentRect: NSRect(origin: corner, size: NSSize(width: 1, height: 1)),
                                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.alphaValue = 0
+        window.alphaValue = alpha
         window.hasShadow = false
         window.ignoresMouseEvents = true
         window.hidesOnDeactivate = false

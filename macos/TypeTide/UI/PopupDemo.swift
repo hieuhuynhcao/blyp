@@ -2,7 +2,8 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `--demo short|long|loading|error|warning|apple|rich|rich-stream|icon|prompts|llms --backdrop white|black|colors [--dark]`
+/// Development only: `--demo short|long|loading|error|warning|apple|rich|rich-stream|icon|prompts|llms --backdrop white|black|colors [--dark]`,
+/// or `--demo settings --section general|appearance|…`,
 /// shows the real popup over its own backdrop window, for screenshots.
 @MainActor
 enum PopupDemo {
@@ -15,6 +16,16 @@ enum PopupDemo {
         }
         guard let state = value("--demo") else { return }
         NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
+
+        if state == "settings" {
+            SettingsRoute.shared.selection = PreferencesSection.allCases.first { "\($0)" == value("--section") } ?? .general
+            SettingsOpener.open()
+            guard let window = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }) else { return }
+            let frame = window.frame, top = (NSScreen.screens.first?.frame.maxY ?? 0) - frame.maxY
+            print("REGION \(Int(frame.minX)),\(Int(top)),\(Int(frame.width)),\(Int(frame.height))")
+            fflush(stdout)
+            return
+        }
 
         if state == "prompts" || state == "llms" {
             let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 620, height: 760),

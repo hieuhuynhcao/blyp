@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [blyp]
+    branches: [blyp, macos-15]
   pull_request:
 
 permissions:
@@ -42,6 +42,10 @@ jobs:
           # Ad hoc, but with the Hardened Runtime, as releases have.
           codesign --force --options runtime --entitlements macos/TypeTide/TypeTide.entitlements --sign - "$app"
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Blyp.zip"
+          debug="$RUNNER_TEMP/DerivedData/Build/Products/Debug/Blyp.app"
+          rm -rf "$debug/Contents/PlugIns"
+          codesign --force --deep --sign - "$debug"
+          ditto -c -k --keepParent "$debug" "$RUNNER_TEMP/Blyp-Debug.zip"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -49,12 +53,22 @@ jobs:
           path: ${{ runner.temp }}/Blyp.zip
           if-no-files-found: error
           retention-days: 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Blyp-Debug
+          path: ${{ runner.temp }}/Blyp-Debug.zip
+          if-no-files-found: error
+          retention-days: 3
 
-  # The build machine runs macOS 27; Blyp promises macOS 26.
-  macos26:
-    name: Launch on macOS 26
+  # The build machine runs macOS 27; Blyp promises macOS 15.
+  launch:
+    name: Launch on macOS ${{ matrix.macos }}
     needs: macos
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        macos: [15, 26]
+    runs-on: macos-${{ matrix.macos }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -65,6 +79,36 @@ jobs:
       - name: Stays open for 10 seconds
         run: |
           sw_vers
-          [ "$(sw_vers -productVersion | cut -d. -f1)" = 26 ]
+          [ "$(sw_vers -productVersion | cut -d. -f1)" = ${{ matrix.macos }} ]
           ditto -x -k "$RUNNER_TEMP/release/Blyp.zip" "$RUNNER_TEMP/app"
           ./macos/scripts/check-launch.sh "$RUNNER_TEMP/app/Blyp.app"
+
+  # What only macOS 15 can show, with the Debug build.
+  macos15:
+    name: Translation session and pictures on macOS 15
+    needs: macos
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Blyp-Debug
+          path: ${{ runner.temp }}/debug
+      - name: Unpack
+        run: |
+          sw_vers
+          [ "$(sw_vers -productVersion | cut -d. -f1)" = 15 ]
+          ditto -x -k "$RUNNER_TEMP/debug/Blyp-Debug.zip" "$RUNNER_TEMP/app"
+      - name: The hidden window gets a translation session
+        run: ./macos/scripts/probe-session.sh "$RUNNER_TEMP/app/Blyp.app"
+      - name: Pictures
+        if: ${{ !cancelled() }}
+        run: ./macos/scripts/screenshots.sh "$RUNNER_TEMP/app/Blyp.app" "$RUNNER_TEMP/pictures"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: macOS-15-pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: error
+          retention-days: 14
