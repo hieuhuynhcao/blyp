@@ -152,16 +152,52 @@ final class LLMProfileStore: ObservableObject {
     /// Apple if the chosen one is gone: never a different cloud model.
     var defaultProfile: LLMProfile { profiles.first { $0.id == defaultID } ?? .apple }
 
-    func key(for profile: LLMProfile) -> String { profile.kind == .openai ? keys.key(for: profile.id) : "" }
+    func key(for profile: LLMProfile) -> String {
+        guard profile.kind == .openai else { return "" }
+        return loadedKeys[profile.id] ?? keys.key(for: profile.id)
+    }
 
-    func provider(for profile: LLMProfile) -> TranslationProvider { Self.provider(for: profile, key: key(for: profile)) }
+    // MARK: Loading keys
 
-    static func provider(for profile: LLMProfile, key: String) -> TranslationProvider {
+    /// Kept until Blyp quits, so that macOS asks at most once, also after "Allow" instead of "Always Allow".
+    private var loadedKeys: [String: String] = [:]
+    private var loading: [String: Task<String, Never>] = [:]
+    private var lastLoadEnded: TimeInterval = 0
+
+    /// macOS may show its password dialog here; requests that arrive meanwhile share the answer.
+    func loadKey(for profile: LLMProfile) async throws -> String {
+        let id = profile.id
+        if let key = loadedKeys[id] { return key }
+        let task = loading[id] ?? Task {
+            let key = await keys.loadKey(for: id)
+            // Saving or deleting the profile meanwhile wins.
+            if loading[id] != nil, !key.isEmpty { loadedKeys[id] = key }
+            loading[id] = nil
+            lastLoadEnded = ProcessInfo.processInfo.systemUptime
+            return key
+        }
+        loading[id] = task
+        let key = await task.value
+        if key.isEmpty, keys.hasKey(for: id) {
+            throw TranslationError.notConfigured(tr("macOS didn't let Blyp read the API key. Try again, enter your Mac password and choose Always Allow."))
+        }
+        return key
+    }
+
+    /// Whether a click (its event timestamp) may have been in the Keychain dialog, which belongs to another process.
+    func mayBeInKeychainDialog(clickAt timestamp: TimeInterval) -> Bool { !loading.isEmpty || timestamp <= lastLoadEnded }
+
+    /// The key is only read when a request is really sent.
+    func provider(for profile: LLMProfile) -> TranslationProvider {
+        Self.provider(for: profile, key: "") { [weak self] in try await self?.loadKey(for: profile) ?? "" }
+    }
+
+    static func provider(for profile: LLMProfile, key: String, loadKey: (() async throws -> String)? = nil) -> TranslationProvider {
         switch profile.kind {
         case .apple: AppleTranslationProvider()
         case .ollama: OllamaProvider(baseURL: profile.baseURL, model: profile.model, temperature: profile.temperature,
                                      onUsage: usageRecorder(for: profile))
-        case .openai: OpenAIProvider(baseURL: profile.baseURL, apiKey: key, model: profile.model, temperature: profile.temperature,
+        case .openai: OpenAIProvider(baseURL: profile.baseURL, apiKey: key, loadKey: loadKey, model: profile.model, temperature: profile.temperature,
                                      onUsage: usageRecorder(for: profile))
         }
     }
@@ -173,6 +209,7 @@ final class LLMProfileStore: ObservableObject {
     /// Adds or updates. Returns false, changing nothing, if the Keychain refused the key.
     func save(_ profile: LLMProfile, key: String) -> Bool {
         guard keys.setKey(profile.kind == .openai ? key : "", for: profile.id) else { return false }
+        forgetKey(of: profile)
         if let index = profiles.firstIndex(where: { $0.id == profile.id }) { profiles[index] = profile } else { profiles.append(profile) }
         persist()
         UsageStore.shared.updatePrices(from: profile)
@@ -182,11 +219,17 @@ final class LLMProfileStore: ObservableObject {
     /// Deletes the profile together with its key. Apple Translation stays.
     func delete(_ profile: LLMProfile) -> Bool {
         guard profile.id != LLMProfile.apple.id, keys.setKey("", for: profile.id) else { return false }
+        forgetKey(of: profile)
         let wasDefault = defaultProfile.id == profile.id
         profiles.removeAll { $0.id == profile.id }
         if wasDefault { defaultID = LLMProfile.apple.id }
         persist()
         return true
+    }
+
+    private func forgetKey(of profile: LLMProfile) {
+        loadedKeys[profile.id] = nil
+        loading[profile.id] = nil
     }
 
     private func persist() {

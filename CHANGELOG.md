@@ -1,5 +1,11 @@
 # Thay đổi
 
+## 1.0.2
+
+- Khi macOS hỏi mật khẩu để đọc API key, bảng dịch không còn bị đóng: nhập xong, Blyp dịch tiếp ngay trong bảng đó.
+- Blyp chỉ đọc mỗi API key một lần cho mỗi lần mở app, nên macOS ít hỏi lại hơn.
+- Nếu bạn từ chối hộp thoại đó, Blyp nói rõ lý do và cho thử lại.
+
 ## 1.0.1
 
 - ⌥R không còn dán nhầm chỗ: nếu bạn đổi sang app hoặc ô nhập khác trong lúc chờ dịch, Blyp hiện bản dịch trong bảng để bạn tự Thay chữ hoặc Sao chép.

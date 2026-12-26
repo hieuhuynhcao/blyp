@@ -428,6 +428,8 @@ nonisolated enum Vietnamese {
         "Missing Ollama model. Choose one in Settings → LLMs.":
             "Chưa chọn model Ollama. Hãy chọn trong Cài đặt → LLM.",
         "Invalid response from Ollama": "Ollama trả về phản hồi không hợp lệ",
+        "macOS didn't let Blyp read the API key. Try again, enter your Mac password and choose Always Allow.":
+            "macOS chưa cho Blyp đọc API key. Hãy thử lại, nhập mật khẩu máy và bấm Always Allow (Luôn cho phép).",
         "Missing API key. Add it in Settings → LLMs.": "Chưa có API key. Hãy thêm trong Cài đặt → LLM.",
         "Missing model name. Add it in Settings → LLMs.": "Chưa có tên model. Hãy thêm trong Cài đặt → LLM.",
         "The model reached its length limit before finishing. Select less text or use another model.":

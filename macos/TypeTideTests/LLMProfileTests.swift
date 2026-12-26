@@ -15,6 +15,26 @@ private final class FakeKeyStore: APIKeyStore {
     }
 }
 
+/// Answers only when told to, like someone typing a password.
+private final class SlowKeyStore: APIKeyStore {
+    var entries: [String: String] = [:]
+    private(set) var loads = 0
+    private(set) var waiting: [CheckedContinuation<Bool, Never>] = []
+    func key(for account: String) -> String { entries[account] ?? "" }
+    func hasKey(for account: String) -> Bool { entries[account] != nil }
+    func setKey(_ key: String, for account: String) -> Bool { entries[account] = key; return true }
+    func loadKey(for account: String) async -> String {
+        loads += 1
+        let denied = await withCheckedContinuation { waiting.append($0) }
+        return denied ? "" : entries[account] ?? ""
+    }
+    func answer(denied: Bool = false) {
+        let all = waiting
+        waiting = []
+        all.forEach { $0.resume(returning: denied) }
+    }
+}
+
 @MainActor
 final class LLMProfileStoreTests: XCTestCase {
     private var defaults: UserDefaults!
@@ -50,6 +70,53 @@ final class LLMProfileStoreTests: XCTestCase {
         let saved = try PropertyListSerialization.data(fromPropertyList: defaults.persistentDomain(forName: suite)!, format: .xml, options: 0)
         XCTAssertFalse(String(decoding: saved, as: UTF8.self).contains("secret"))
         XCTAssertNil(try XCTUnwrap(defaults.data(forKey: "llmProfiles")).range(of: Data("secret".utf8)))
+    }
+
+    /// macOS shows its password dialog while a key is being read.
+    func testAKeyIsReadOnceAndTheDialogDoesNotCountAsClickingAway() async throws {
+        let slow = SlowKeyStore()
+        slow.entries["d"] = "k"
+        let store = LLMProfileStore(defaults: defaults, keys: slow)
+        let provider = store.provider(for: deepSeek)
+        XCTAssertEqual(slow.loads, 0, "choosing a model alone asks for nothing")
+        XCTAssertTrue(provider.usesPrompt)
+        XCTAssertFalse(store.mayBeInKeychainDialog(clickAt: ProcessInfo.processInfo.systemUptime))
+
+        async let first = store.loadKey(for: deepSeek)
+        async let second = store.loadKey(for: deepSeek)
+        while slow.waiting.isEmpty { await Task.yield() }
+        let click = ProcessInfo.processInfo.systemUptime
+        XCTAssertTrue(store.mayBeInKeychainDialog(clickAt: click))
+        slow.answer()
+        let keys = try await [first, second]
+        XCTAssertEqual(keys, ["k", "k"])
+        XCTAssertTrue(store.mayBeInKeychainDialog(clickAt: click), "a click that is delivered late")
+        XCTAssertFalse(store.mayBeInKeychainDialog(clickAt: ProcessInfo.processInfo.systemUptime + 0.01))
+        _ = try await store.loadKey(for: deepSeek)
+        XCTAssertEqual(slow.loads, 1)
+
+        XCTAssertTrue(store.save(deepSeek, key: "new"))
+        async let changed = store.loadKey(for: deepSeek)
+        while slow.waiting.isEmpty { await Task.yield() }
+        slow.answer()
+        let new = try await changed
+        XCTAssertEqual(new, "new")
+    }
+
+    func testARefusedKeyIsExplainedAndAskedForAgain() async throws {
+        let slow = SlowKeyStore()
+        slow.entries["d"] = "k"
+        let store = LLMProfileStore(defaults: defaults, keys: slow)
+        for (denied, attempt) in [(true, 1), (false, 2)] {
+            let result = Task { try await store.loadKey(for: deepSeek) }
+            while slow.waiting.isEmpty { await Task.yield() }
+            slow.answer(denied: denied)
+            switch await result.result {
+            case .success(let key): XCTAssertEqual(key, "k"); XCTAssertFalse(denied)
+            case .failure(let error): XCTAssertEqual((error as? TranslationError)?.category, "configuration"); XCTAssertTrue(denied)
+            }
+            XCTAssertEqual(slow.loads, attempt)
+        }
     }
 
     func testDeletingAProfileDeletesItsKeyAndFallsBackToAppleNotACloud() {

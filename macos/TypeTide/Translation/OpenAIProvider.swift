@@ -12,6 +12,8 @@ struct OpenAIProvider: TranslationProvider {
     let id = "openai"
     let baseURL: String
     let apiKey: String
+    /// Replaces `apiKey`, for a key that is still in the Keychain.
+    let loadKey: (() async throws -> String)?
     let model: String
     let temperature: Double?
     /// Called once per request that the service accepted; nil if it gave no numbers.
@@ -20,10 +22,11 @@ struct OpenAIProvider: TranslationProvider {
         [id, baseURL.trimmingTrailingSlash, model, temperature.map { "\($0)" } ?? "default"].joined(separator: "\u{1F}")
     }
 
-    init(baseURL: String, apiKey: String, model: String, temperature: Double? = 0.3,
+    init(baseURL: String, apiKey: String, loadKey: (() async throws -> String)? = nil, model: String, temperature: Double? = 0.3,
          onUsage: ((TokenUsage?) -> Void)? = nil) {
         self.baseURL = baseURL
         self.apiKey = apiKey
+        self.loadKey = loadKey
         self.model = model
         self.temperature = temperature
         self.onUsage = onUsage
@@ -31,12 +34,16 @@ struct OpenAIProvider: TranslationProvider {
 
     func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> {
         let baseURL = self.baseURL
-        let apiKey = self.apiKey
         let model = self.model
         return AsyncThrowingStream { continuation in
             let task = Task {
                 let url: URL
-                do { url = try Endpoint.url(baseURL, path: "/chat/completions") } catch {
+                let apiKey: String
+                do {
+                    url = try Endpoint.url(baseURL, path: "/chat/completions")
+                    apiKey = try await loadKey?() ?? self.apiKey
+                    try Task.checkCancellation()   // the popup may have been closed while macOS asked
+                } catch {
                     continuation.finish(throwing: error)
                     return
                 }

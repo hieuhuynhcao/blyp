@@ -221,7 +221,9 @@ final class PopupController: NSObject, NSWindowDelegate {
 
     private func installMonitors(dismissOnClickOutside: Bool) {
         if dismissOnClickOutside {
-            clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+                // Answering macOS's question about the API key isn't clicking away.
+                guard !MainActor.assumeIsolated({ LLMProfileStore.shared.mayBeInKeychainDialog(clickAt: event.timestamp) }) else { return }
                 Task { @MainActor in
                     guard let self, self.currentModel?.isPinned != true else { return }
                     self.close()
