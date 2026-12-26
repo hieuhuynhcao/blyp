@@ -80,6 +80,26 @@ Bạn cũng có thể tự vào **System Settings → Privacy & Security → Acc
 
 Mở Notes, gõ một câu tiếng Anh, bôi đen rồi nhấn **⌥D** (Option + D). Nếu Blyp báo thiếu gói ngôn ngữ, vào **Cài đặt → LLM** để tải.
 
+### 5. Dùng LLM qua API key (không bắt buộc)
+
+Nếu bạn đã có API key của Gemini, OpenAI, DeepSeek, OpenRouter hoặc Z.ai, bạn có thể dùng ngay mà không cần tải gói ngôn ngữ của Apple. Cách này cũng dịch được tiếng Bengal và dùng được prompt riêng.
+
+**Thêm API key:**
+
+1. Tạo key ở trang của nhà cung cấp: [Gemini](https://aistudio.google.com/apikey) · [OpenAI](https://platform.openai.com/api-keys) · [DeepSeek](https://platform.deepseek.com/api_keys) · [OpenRouter](https://openrouter.ai/settings/keys) · [Z.ai](https://z.ai/manage-apikey/apikey-list).
+2. Trong Blyp, vào **Cài đặt → LLM**, bấm **Thêm LLM** và chọn nhà cung cấp. Base URL được điền sẵn.
+3. Dán key vào ô **API key**, rồi nhập tên **Model** đúng như nhà cung cấp ghi. Xem tên model: [Gemini](https://ai.google.dev/gemini-api/docs/models) · [OpenAI](https://platform.openai.com/docs/models) · [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing) · [OpenRouter](https://openrouter.ai/models) · [Z.ai](https://docs.z.ai/guides/overview/pricing).
+4. Bấm **Kiểm tra kết nối**. Khi hiện **Sẵn sàng**, bấm **Lưu**.
+5. Ở mục **LLM mặc định**, chọn LLM vừa thêm.
+
+**Key của bạn được giữ thế nào:**
+
+- Key nằm trong Keychain của macOS, trên máy bạn.
+- Blyp không có server riêng. Key chỉ được gửi thẳng tới nhà cung cấp bạn chọn, qua HTTPS, để xác thực.
+- Key không được ghi vào nhật ký hay báo cáo chẩn đoán. Mã nguồn công khai để bạn tự kiểm tra.
+
+**Cần biết:** khi dùng cách này, chữ bạn dịch được gửi tới nhà cung cấp đó và có thể tính phí. Với nội dung riêng tư, hãy chọn **Apple** hoặc LLM chạy trên máy.
+
 ### Cập nhật
 
 Thoát Blyp, kéo bản mới vào Applications và chọn **Replace** (Thay thế). Cài đặt của bạn vẫn được giữ.
