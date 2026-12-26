@@ -437,10 +437,15 @@ enum PopupSurface {
     @MainActor
     static func wrap(_ content: NSView, cornerRadius: CGFloat) -> NSView {
         guard AppSettings.popupStyle == .glass else { return content }
+        // A light tint keeps header and footer symbols legible over bright or busy windows.
+        let tint = Theme.Popup.sheet.withAlphaComponent(0.35)
+        guard #available(macOS 26, *), !Compatibility.forcesMacOS15 else {
+            let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+            return BlurSurface(content, cornerRadius: cornerRadius, tint: solid ? Theme.Popup.sheet : tint)
+        }
         let glass = NSGlassEffectView()
         glass.cornerRadius = cornerRadius
-        // A light tint keeps header and footer symbols legible over bright or busy windows.
-        glass.tintColor = Theme.Popup.sheet.withAlphaComponent(0.35)
+        glass.tintColor = tint
         glass.contentView = content
         // Glass draws its own shadow, which the window would cut off as a square behind each corner.
         let clip = NSView(frame: glass.frame)
@@ -451,6 +456,50 @@ enum PopupSurface {
         glass.autoresizingMask = [.width, .height]
         clip.addSubview(glass)
         return clip
+    }
+}
+
+/// The panel's background before macOS 26, which has no glass.
+final class BlurSurface: NSView {
+    let blur = NSVisualEffectView()
+    private let cornerRadius: CGFloat
+
+    init(_ content: NSView, cornerRadius: CGFloat, tint: NSColor) {
+        self.cornerRadius = cornerRadius
+        super.init(frame: content.frame)
+        wantsLayer = true
+        layer?.cornerRadius = cornerRadius
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
+        blur.material = .popover
+        blur.blendingMode = .behindWindow
+        blur.state = .active   // the panel is usually not the active window
+        let overlay = NSBox()   // unlike a layer, follows light and dark
+        overlay.boxType = .custom
+        overlay.borderWidth = 0
+        overlay.fillColor = tint
+        blur.addSubview(overlay)
+        // Next to the blur, not inside it: there macOS would fade the text.
+        addSubview(blur)
+        addSubview(content)
+        for view in [blur, overlay, content] {
+            view.frame = bounds
+            view.autoresizingMask = [.width, .height]
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// The blur itself is drawn outside the app, where only a mask image rounds it.
+    override func layout() {
+        super.layout()
+        guard blur.maskImage?.size != bounds.size else { return }
+        blur.maskImage = NSImage(size: bounds.size, flipped: false) { [cornerRadius] rect in
+            NSColor.black.setFill()
+            NSBezierPath(cgPath: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: rect).cgPath).fill()
+            return true
+        }
     }
 }
 

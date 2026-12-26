@@ -13,7 +13,9 @@ struct AppearanceSettingsView: View {
                     ForEach(PopupStyle.allCases) { Text($0.displayName).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
-                SettingsNote(text: tr("Minimal uses a plain background without glass. Choose it for the lightest rendering."))
+                SettingsNote(text: Compatibility.hasLiquidGlass
+                    ? tr("Minimal uses a plain background without glass. Choose it for the lightest rendering.")
+                    : tr("Minimal uses a plain background without blur. Choose it for the lightest rendering."))
 
                 Slider(value: $sheetOpacity, in: Theme.Popup.sheetOpacities) {
                     Text(tr("Text background"))

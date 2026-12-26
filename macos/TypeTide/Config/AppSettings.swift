@@ -140,7 +140,7 @@ enum PopupStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .glass: return "Liquid Glass"
+        case .glass: return Compatibility.hasLiquidGlass ? "Liquid Glass" : tr("Blurred background")
         case .minimal: return tr("Minimal")
         }
     }

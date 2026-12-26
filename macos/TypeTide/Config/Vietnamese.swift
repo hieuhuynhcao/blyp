@@ -255,6 +255,9 @@ nonisolated enum Vietnamese {
         "Language": "Ngôn ngữ dịch",
         "Minimal uses a plain background without glass. Choose it for the lightest rendering.":
             "Tối giản dùng nền thường, không có hiệu ứng kính. Đây là kiểu nhẹ nhất.",
+        "Blurred background": "Nền mờ",
+        "Minimal uses a plain background without blur. Choose it for the lightest rendering.":
+            "Tối giản dùng nền thường, không có hiệu ứng mờ. Đây là kiểu nhẹ nhất.",
         "Text background": "Nền chữ",
         "Clearer": "Trong hơn",
         "Solid": "Đục",

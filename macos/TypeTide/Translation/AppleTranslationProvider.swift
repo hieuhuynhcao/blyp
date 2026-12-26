@@ -74,6 +74,10 @@ struct AppleTranslationProvider: TranslationProvider {
         if let problem = AppleTranslation.problem(status, from: source, to: first.target) {
             throw TranslationError.notConfigured(problem)
         }
+        guard #available(macOS 26, *), !Compatibility.forcesMacOS15 else {
+            // Not reachable by users: the macOS 15 session comes with the next change.
+            throw TranslationError.notConfigured(tr("Apple Translation isn't available for %@.", "macOS 15"))
+        }
         let session = TranslationSession(installedSource: AppleTranslation.locale(for: source),
                                          target: AppleTranslation.locale(for: first.target))
         do {
