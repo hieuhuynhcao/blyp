@@ -136,6 +136,75 @@ final class UpdaterTests: XCTestCase {
         XCTAssertEqual(leftovers(), [])
     }
 
+    func testAnOldErrorDoesNotStay() async throws {
+        let suite = "UpdaterTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let updater = Updater(app: try makeInstalled(), current: "1.0.0", requirement: lenient, address: { _ in nil },
+                              openDownloadPage: {}, restart: { _, _ in XCTFail() })
+        var latest = "2.0.0", isOffline = false
+        let checker = UpdateChecker(defaults: defaults, current: "1.0.0", fetch: { _ in
+            if isOffline { throw URLError(.notConnectedToInternet) }
+            return (Data(#"{"tag_name":"v\#(latest)"}"#.utf8), 200)
+        }, updater: updater)
+        func fail() async {
+            await updater.update(to: latest)?.value
+            XCTAssertEqual(updater.phase, .failed(.network))
+        }
+        await checker.checkInBackground()
+        await fail()
+        await checker.checkInBackground()
+        XCTAssertEqual(updater.phase, .failed(.network), "the same version again changes nothing")
+        latest = "2.0.1"
+        await checker.checkInBackground()
+        XCTAssertEqual(updater.phase, .idle, "a newer version")
+        await fail()
+        await checker.checkNow()
+        XCTAssertEqual(updater.phase, .idle, "Check Now")
+        await fail()
+        isOffline = true
+        await checker.checkNow()
+        XCTAssertEqual(updater.phase, .idle, "Check Now without a network")
+    }
+
+    func testCheckingDoesNotDisturbADownload() async throws {
+        let silent = try FileServer(nil)
+        defer { silent.stop() }
+        let address = await silent.start()
+        let updater = Updater(app: try makeInstalled(), current: "1.0.0", requirement: lenient, address: { _ in address },
+                              openDownloadPage: { XCTFail() }, restart: { _, _ in XCTFail() })
+        let task = updater.update(to: "2.0.0")
+        updater.clearError()
+        XCTAssertTrue(updater.isBusy)
+        updater.cancel()
+        await task?.value
+    }
+
+    /// Not installed and no download page, but the next try starts from the beginning and can succeed.
+    func testAWrongSignatureCanBeTriedAgain() async throws {
+        let installed = try makeInstalled()
+        let other = try await makeImage(makeApp("other", identifier: "com.example.other")), good = try await goodImage()
+        var addresses: [URL] = [], restarts = 0
+        for image in [other, good] {
+            let server = try FileServer(Data(contentsOf: image))
+            servers.append(server)
+            addresses.append(await server.start())
+        }
+        let updater = Updater(app: installed, current: "1.0.0", requirement: lenient, address: { _ in addresses.removeFirst() },
+                              openDownloadPage: { XCTFail() }, restart: { _, old in
+                                  restarts += 1
+                                  try? FileManager.default.removeItem(at: old.deletingLastPathComponent())
+                              })
+        await updater.update(to: "2.0.0")?.value
+        XCTAssertEqual(updater.phase, .failed(.untrusted))
+        XCTAssertEqual(version(of: installed), "1.0.0")
+        XCTAssertTrue(UpdateError.untrusted.canRetry)
+        await updater.update(to: "2.0.0")?.value
+        XCTAssertEqual(updater.phase, .idle)
+        XCTAssertEqual(version(of: installed), "2.0.0")
+        XCTAssertEqual(restarts, 1)
+    }
+
     func testCancelling() async throws {
         let installed = try makeInstalled()
         let silent = try FileServer(nil)

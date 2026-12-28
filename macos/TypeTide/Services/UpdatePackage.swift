@@ -3,6 +3,8 @@ import Security
 
 nonisolated enum UpdateError: Error, Equatable {
     case network, damaged, untrusted, needsNewerMacOS(String), cannotReplace
+
+    var canRetry: Bool { self == .network || self == .damaged || self == .untrusted }
 }
 
 /// Everything about an update that doesn't need the interface: where it comes from, whether it is really Blyp,

@@ -23,10 +23,9 @@ struct UpdateStatusView: View {
             case .failed(let error):
                 Text(message(error)).fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                switch error {
-                case .network, .damaged: updateButton(tr("Try Again"))
-                case .cannotReplace: Button(tr("Open Download Page")) { UpdateChecker.shared.openDownloadPage() }.controlSize(.small)
-                case .untrusted, .needsNewerMacOS: EmptyView()
+                if error.canRetry { updateButton(tr("Try Again")) }
+                if error == .cannotReplace {
+                    Button(tr("Open Download Page")) { UpdateChecker.shared.openDownloadPage() }.controlSize(.small)
                 }
             }
         }

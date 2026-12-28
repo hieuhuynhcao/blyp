@@ -34,13 +34,16 @@ final class UpdateChecker: ObservableObject {
     private let defaults: UserDefaults
     private let current: String
     private let fetch: Fetch
+    private let updater: Updater
     private var schedule: Task<Void, Never>?
 
     static let installedVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
 
     init(defaults: UserDefaults = .standard,
          current: String = UpdateChecker.installedVersion,
-         fetch: @escaping Fetch = UpdateChecker.request) {
+         fetch: @escaping Fetch = UpdateChecker.request,
+         updater: Updater = .shared) {
+        self.updater = updater
         self.defaults = defaults
         self.current = current
         self.fetch = fetch
@@ -83,6 +86,7 @@ final class UpdateChecker: ObservableObject {
     }
 
     func checkNow() async {
+        updater.clearError()
         await check()
         if let newVersion { defaults.set(newVersion, forKey: Key.announced) }
     }
@@ -97,7 +101,9 @@ final class UpdateChecker: ObservableObject {
             let latest = code == 404 ? current : try Self.version(in: data, status: code)
             defaults.set(Date.now, forKey: Key.lastCheck)
             defaults.set(latest, forKey: Key.latest)
-            newVersion = Self.isNewer(latest, than: current) ? latest : nil
+            let found = Self.isNewer(latest, than: current) ? latest : nil
+            if found != newVersion { updater.clearError() }
+            newVersion = found
             status = .upToDate
             return true
         } catch {

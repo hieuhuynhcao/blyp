@@ -61,6 +61,9 @@ final class Updater: ObservableObject {
         return task
     }
 
+    /// An error is about one attempt: it goes once the user checks again or another version is out.
+    func clearError() { if case .failed = phase { phase = .idle } }
+
     /// Only the download can be cancelled; what follows takes a moment.
     func cancel() { if case .downloading = phase { task?.cancel() } }
 
