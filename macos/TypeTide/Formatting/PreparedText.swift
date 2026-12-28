@@ -64,20 +64,25 @@ nonisolated struct PreparedText: Sendable {
     private let content: Content
 
     var isMarkdown: Bool { if case .blocks = content { true } else { false } }
-    var format: String { isMarkdown ? "markdown" : "lines" }
+    /// For the cache key: a result with joined lines must never answer a request that keeps them.
+    var format: String { isMarkdown ? "markdown" : joinsLines ? "joined lines" : "lines" }
+    private let joinsLines: Bool
     /// The complete source, for the cache key.
     var identity: String { placeholders.restore(request) }
 
     // MARK: Preparing
 
     /// Plain text: keeps line breaks, blank lines, indentation and markers.
-    init(text: String) {
+    /// `joinsLines` undoes the breaks inside a sentence that PDFs and mail add, which is only right for reading.
+    init(text: String, joinsLines: Bool = true) {
         var placeholders = Placeholders(avoiding: text)
         var masked = text.replacingOccurrences(of: "\r\n", with: "\n")
         masked = masked.replacing(/(?m)^[ \t]*(`{3,})[^`\n]*\n(?:[\s\S]*?\n)?[ \t]*\1[ \t]*$/) { placeholders.token(for: String($0.0)) }
         masked = masked.replacing(/`[^`\n]+`/) { placeholders.token(for: String($0.0)) }
         masked = Self.maskURLs(masked) { placeholders.token(for: $0) }
-        let lines = Self.joiningWrappedLines(Self.lines(masked))
+        var lines = Self.lines(masked)
+        if joinsLines { lines = Self.joiningWrappedLines(lines) }
+        self.joinsLines = joinsLines
         content = .lines(lines)
         request = Self.string(lines)
         self.placeholders = placeholders
@@ -126,6 +131,7 @@ nonisolated struct PreparedText: Sendable {
             }
         }
         content = .blocks(masked)
+        joinsLines = false
         request = Markdown.string(masked)
         self.placeholders = placeholders
     }

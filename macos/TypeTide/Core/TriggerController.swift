@@ -159,8 +159,10 @@ final class TriggerController {
     }
 
     /// 显示读翻译弹窗并流式填充（供快捷键 / 图标 / 自动模式共用）。
+    /// Lines a PDF or mail wrapped are joined, unless the source can surely be edited: Replace must keep its lines.
     func presentRead(text: String, document: RichDocument? = nil, element: AXUIElement?, range: CFRange?, targetOverride: Language? = nil,
-                     dismissOnInteraction: Bool = true, expandingFrom iconFrame: NSRect? = nil) {
+                     isEditable: Bool? = nil, dismissOnInteraction: Bool = true, expandingFrom iconFrame: NSRect? = nil) {
+        let joinsLines = !(isEditable ?? SelectionCapture.canSetText(element))
         let anchor = PopupPositioner.anchorRect(element: element, range: range)
         let dir = targetOverride.map { (from: Language.detect(in: text, native: nativeLanguage, foreign: foreignLanguage), to: $0) }
             ?? resolveDirection(text: text, mode: AppSettings.readDirection, isWrite: false)
@@ -180,11 +182,11 @@ final class TriggerController {
         model.onRetarget = { [weak self, weak model] newTarget in
             guard let self, let model else { return }
             model.targetLanguage = newTarget
-            self.runTranslationStream(text: text, document: document, from: dir.from, style: .faithful, into: model)
+            self.runTranslationStream(text: text, document: document, from: dir.from, style: .faithful, joinsLines: joinsLines, into: model)
         }
         model.prompt = PromptStore.shared.popupPrompt
         model.profile = LLMProfileStore.shared.defaultProfile
-        runTranslationStream(text: text, document: document, from: dir.from, style: .faithful, into: model)
+        runTranslationStream(text: text, document: document, from: dir.from, style: .faithful, joinsLines: joinsLines, into: model)
     }
 
     /// Close the popup and paste into the app the text came from.
@@ -228,9 +230,9 @@ final class TriggerController {
     /// 共用的流式翻译，把结果写入弹窗 model（读 / 改写预览 / 弹窗重定向复用）。
     /// Target language and prompt come from the popup, where the user can change them.
     private func runTranslationStream(text: String, document: RichDocument?, from: Language?, style: RewriteStyle,
-                                      into model: TranslationPopupModel, useCache: Bool = true) {
+                                      joinsLines: Bool, into model: TranslationPopupModel, useCache: Bool = true) {
         streamTask?.cancel()
-        prepareRetry(text: text, document: document, from: from, style: style, for: model)
+        prepareRetry(text: text, document: document, from: from, style: style, joinsLines: joinsLines, for: model)
         let provider = TranslationService.shared.provider(for: model.profile)
         model.usesPrompt = provider.usesPrompt
         model.isMarkdown = document != nil
@@ -240,7 +242,7 @@ final class TriggerController {
             let output = StreamCoalescer { model.appendTranslation($0) }
             do {
                 for try await event in TranslationService.shared.stream(text: text, document: document, from: from, to: to, style: style,
-                                                                        prompt: prompt, useCache: useCache, using: provider) {
+                                                                        prompt: prompt, joinsLines: joinsLines, useCache: useCache, using: provider) {
                     if Task.isCancelled { break }
                     switch event {
                     case .delta(let delta):
@@ -269,20 +271,20 @@ final class TriggerController {
     }
 
     private func prepareRetry(text: String, document: RichDocument?, from: Language?,
-                              style: RewriteStyle, for model: TranslationPopupModel) {
+                              style: RewriteStyle, joinsLines: Bool, for model: TranslationPopupModel) {
         model.onRetry = { [weak self, weak model] in
             guard let self, let model else { return }
-            self.runTranslationStream(text: text, document: document, from: from, style: style, into: model, useCache: false)
+            self.runTranslationStream(text: text, document: document, from: from, style: style, joinsLines: joinsLines, into: model, useCache: false)
         }
         model.onProfileChange = { [weak self, weak model] profile in
             guard let self, let model else { return }
             model.profile = profile
-            self.runTranslationStream(text: text, document: document, from: from, style: style, into: model)
+            self.runTranslationStream(text: text, document: document, from: from, style: style, joinsLines: joinsLines, into: model)
         }
         model.onPromptChange = { [weak self, weak model] prompt in
             guard let self, let model else { return }
             model.prompt = prompt
-            self.runTranslationStream(text: text, document: document, from: from, style: style, into: model)
+            self.runTranslationStream(text: text, document: document, from: from, style: style, joinsLines: joinsLines, into: model)
         }
     }
 
@@ -346,7 +348,7 @@ final class TriggerController {
             model.onRetarget = { [weak self, weak model] newTarget in
                 guard let self, let model else { return }
                 model.targetLanguage = newTarget
-                self.runTranslationStream(text: cap.text, document: cap.document, from: dir.from, style: style, into: model)
+                self.runTranslationStream(text: cap.text, document: cap.document, from: dir.from, style: style, joinsLines: false, into: model)
             }
             return model
         }
@@ -354,7 +356,7 @@ final class TriggerController {
         /// The translation is ready but its place is gone or can't be confirmed: the user decides.
         @MainActor func showUnpasted(_ result: FormattedText) {
             let model = showPreview()
-            prepareRetry(text: cap.text, document: cap.document, from: dir.from, style: style, for: model)
+            prepareRetry(text: cap.text, document: cap.document, from: dir.from, style: style, joinsLines: false, for: model)
             model.usesPrompt = TranslationService.shared.provider().usesPrompt
             model.isMarkdown = result.isMarkdown
             model.setTranslation(result.string)
@@ -367,7 +369,7 @@ final class TriggerController {
 
         if AppSettings.rewritePreview {
             guard isCurrentRewrite(requestID) else { return }
-            runTranslationStream(text: cap.text, document: cap.document, from: dir.from, style: style, into: showPreview())
+            runTranslationStream(text: cap.text, document: cap.document, from: dir.from, style: style, joinsLines: false, into: showPreview())
         } else {
             // 直接替换
             do {
@@ -381,7 +383,7 @@ final class TriggerController {
             } catch {
                 guard isCurrentRewrite(requestID) else { return }
                 let model = showPreview()
-                prepareRetry(text: cap.text, document: cap.document, from: dir.from, style: style, for: model)
+                prepareRetry(text: cap.text, document: cap.document, from: dir.from, style: style, joinsLines: false, for: model)
                 model.usesPrompt = TranslationService.shared.provider().usesPrompt
                 model.failTranslation((error as? TranslationError)?.errorDescription ?? error.localizedDescription)
             }

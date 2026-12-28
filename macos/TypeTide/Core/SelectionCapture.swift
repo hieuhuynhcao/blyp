@@ -89,12 +89,16 @@ enum SelectionCapture {
     /// True only when the element clearly can't take a paste, such as the text of a web page.
     static func isReadOnly(_ element: AXUIElement?) -> Bool {
         guard let element else { return false }
-        func isSettable(_ attribute: String) -> Bool {
+        return isReadOnly(role: axString(element, kAXRoleAttribute), canSetText: canSetText(element))
+    }
+
+    /// True only when the app says its text can be changed.
+    static func canSetText(_ element: AXUIElement?) -> Bool {
+        guard let element else { return false }
+        return [kAXValueAttribute, kAXSelectedTextAttribute].contains { attribute in
             var settable: DarwinBoolean = false
             return AXUIElementIsAttributeSettable(element, attribute as CFString, &settable) == .success && settable.boolValue
         }
-        return isReadOnly(role: axString(element, kAXRoleAttribute),
-                          canSetText: isSettable(kAXValueAttribute) || isSettable(kAXSelectedTextAttribute))
     }
 
     static func isReadOnly(role: String?, canSetText: Bool) -> Bool {

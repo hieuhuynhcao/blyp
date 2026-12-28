@@ -31,14 +31,15 @@ final class TranslationService {
     /// A reply that looks like an answer or is badly cut short is retried once, then flagged and not cached.
     /// With a `document` the events carry Markdown (see `FormattedText`), otherwise plain text.
     /// If a reply loses the source's structure, the text is translated piece by piece and code keeps the structure.
+    /// `joinsLines` is for reading only (see `PreparedText`): a text that gets replaced keeps every line.
     func stream(text: String, document: RichDocument? = nil, from: Language?, to: Language, style: RewriteStyle = .faithful,
-                prompt: PromptTemplate = .general, useCache: Bool = true,
+                prompt: PromptTemplate = .general, joinsLines: Bool = false, useCache: Bool = true,
                 using chosenProvider: TranslationProvider? = nil) -> AsyncThrowingStream<TranslationEvent, Error> {
         let provider = chosenProvider ?? provider()
         // Mixed text can be detected as the target language; "from Vietnamese into Vietnamese" would confuse a model.
         let from = from == to ? nil : from
         let prepared = document.map(PreparedText.init(document:))
-            ?? (AppSettings.keepsFormatting ? PreparedText(text: text) : nil)
+            ?? (AppSettings.keepsFormatting ? PreparedText(text: text, joinsLines: joinsLines) : nil)
         let cacheKey = TranslationCache.shared.key(backend: provider.cacheIdentity,
                                                    prompt: provider.usesPrompt ? prompt : nil,
                                                    from: from, to: to, style: style, format: prepared?.format ?? "plain",
@@ -198,9 +199,11 @@ final class TranslationService {
     /// 一次性翻译（用于改写：需要完整结果再替换）。
     /// Throws `.incomplete` instead of returning a result that would silently replace the user's text.
     func translateFully(text: String, document: RichDocument? = nil, from: Language?, to: Language,
-                        style: RewriteStyle = .faithful, prompt: PromptTemplate = .general) async throws -> String {
+                        style: RewriteStyle = .faithful, prompt: PromptTemplate = .general,
+                        joinsLines: Bool = false) async throws -> String {
         var full = ""
-        for try await event in stream(text: text, document: document, from: from, to: to, style: style, prompt: prompt) {
+        for try await event in stream(text: text, document: document, from: from, to: to, style: style, prompt: prompt,
+                                      joinsLines: joinsLines) {
             switch event {
             case .delta(let delta): full += delta
             case .reset: full = ""
