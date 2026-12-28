@@ -30,6 +30,11 @@ final class TextRedrawTests: XCTestCase {
 
     private func check(_ translation: String, isMarkdown: Bool = false, line: UInt = #line) async throws {
         let original = (1...5).map { "Line \($0) of the original text, which is as long as a line in a report and waits here." }.joined(separator: "\n")
+        // Only for this process: other test classes change the real settings at the same time.
+        let saved = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        UserDefaults.standard.setVolatileDomain(saved.merging([AppSettings.Keys.popupSize: "{620, 320}", AppSettings.Keys.popupFontSize: 14]) { $1 },
+                                                forName: UserDefaults.argumentDomain)
+        defer { UserDefaults.standard.setVolatileDomain(saved, forName: UserDefaults.argumentDomain) }
         NSApp.appearance = NSAppearance(named: .aqua)
         defer { NSApp.appearance = nil }
         let model = PopupController.shared.show(original: original, target: .vietnamese, anchor: NSRect(x: 300, y: 500, width: 100, height: 20),
@@ -40,16 +45,16 @@ final class TextRedrawTests: XCTestCase {
         let scroll = try XCTUnwrap(NSApp.windows.lazy.filter(\.isVisible).compactMap { $0.contentView }
             .compactMap { self.find(NSTextView.self, in: $0)?.enclosingScrollView }.first)
         let text = try XCTUnwrap(scroll.documentView as? NSTextView)
-        // Right under the last line of the translation, including the margin below it.
-        let end = TranslationTextView.height(of: .init(string: translation, isMarkdown: isMarkdown), fontSize: AppSettings.popupFontSize,
-                                             width: scroll.bounds.width) - Theme.Popup.textInset.height
-        XCTAssertGreaterThan(try inkedRows(below: end, in: scroll), 5, "the original is on screen", line: line)
+        XCTAssertGreaterThan(try inkedRows(below: scroll.bounds.height / 3, in: scroll), 20, "the original is on screen", line: line)
 
         model.setTranslation(translation)
         model.finishTranslation()
         try await Task.sleep(for: .milliseconds(400))
         XCTAssertFalse(text.string.contains("original"), line: line)
         XCTAssertGreaterThan(try inkedRows(below: 0, in: scroll), 5, "the translation is on screen", line: line)
+        // Right under the last line of the translation, including the margin below it.
+        let layout = try XCTUnwrap(text.layoutManager), container = try XCTUnwrap(text.textContainer)
+        let end = layout.usedRect(for: container).maxY + text.textContainerInset.height
         XCTAssertEqual(try inkedRows(below: end, in: scroll), 0, "nothing of the original is left", line: line)
     }
 
