@@ -1,5 +1,13 @@
 # Thay đổi
 
+## 1.0.4
+
+- Ký hiệu toán đơn giản hiện đúng dạng: khi LLM tự viết "QN" thành `$Q_N$`, bảng dịch hiện Q với chữ N nhỏ ở dưới thay vì mã LaTeX. Áp dụng cho chỉ số trên, chỉ số dưới, chữ Hy Lạp và các dấu như ≤, ×, →.
+- Sao chép vào Word hay Google Docs giữ chỉ số. Dán vào chỗ chỉ nhận chữ thuần thì dùng đúng dạng trong bản gốc ("QN"), hoặc "Q_N" nếu bản gốc không có.
+- **Thay chữ**, ⌥R và Services không còn dán kèm dấu `$` do LLM tự thêm quanh các ký hiệu này.
+- Blyp dặn LLM giữ nguyên ký hiệu và tên biến như bản gốc.
+- Công thức phức tạp như phân số, và bản gốc vốn viết bằng LaTeX, vẫn giữ nguyên. Giá tiền, `$PATH`, code và địa chỉ web không bị đụng tới.
+
 ## 1.0.3
 
 - Đọc chữ copy từ PDF tốt hơn: câu bị ngắt dòng được nối lại cả khi dòng sau bắt đầu bằng chữ hoa, số, dấu ngoặc hoặc địa chỉ web, và mục danh sách dài không còn bị tách đôi.
