@@ -42,6 +42,16 @@ struct ReplaceSource {
         return copied?.text == original && hasFocus
     }
 
+    /// Nil when that can't be told: the focus is elsewhere, or the app doesn't report its text.
+    func isOriginalStillThere() -> Bool? {
+        guard hasFocus else { return nil }
+#if DEBUG
+        if let currentTextOverride = Self.currentTextOverride { return currentTextOverride().map { $0 == original } }
+#endif
+        guard let reported, let now = Self.reportedText(in: target.field, isWholeField: isWholeField) else { return nil }
+        return now == reported
+    }
+
     var hasFocus: Bool { target.hasFocus }
 
     private static func reportedText(in field: AXUIElement?, isWholeField: Bool) -> String? {

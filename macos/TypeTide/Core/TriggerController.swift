@@ -213,9 +213,13 @@ final class TriggerController {
         }
         guard popup.currentModel === model else { return }   // a newer popup took its place
         var isDone = false
-        if isBack { isDone = await source.isUnchanged() }
-        if isDone {
-            isDone = await TextReplacer.replace(with: model.result, selectAll: source.isWholeField, hasFocus: { source.hasFocus })
+        let isUnchanged = isBack ? await source.isUnchanged() : false
+        if isUnchanged {
+            // A translation equal to the original changes nothing, so there is nothing to look for.
+            func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let isSame = trimmed(model.result.plain) == trimmed(source.original)
+            isDone = await TextReplacer.replace(with: model.result, selectAll: source.isWholeField, hasFocus: { source.hasFocus },
+                                                isOriginalStillThere: { isSame ? nil : source.isOriginalStillThere() })
         }
         guard popup.currentModel === model else { return }
         guard !isDone else { return popup.close() }
@@ -223,6 +227,10 @@ final class TriggerController {
         model.warningOffersRetry = false
         if !target.isAppFocused, let name = source.appName {
             model.warning = tr("Nothing was replaced: Blyp couldn’t return to %@. Open that app again and click Replace, or use Copy.", name)
+            return
+        }
+        if isUnchanged, source.isOriginalStillThere() == true {
+            model.warning = tr("Nothing was replaced: the app didn’t take the paste. Click Replace again, or use Copy.")
             return
         }
         model.warning = source.isWholeField

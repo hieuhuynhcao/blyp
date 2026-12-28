@@ -33,6 +33,7 @@ final class ReplaceSourceTests: XCTestCase {
         RewriteTarget.bringToFrontOverride = nil
         ReplaceSource.currentTextOverride = nil
         TextReplacer.replacementOverride = nil
+        TextReplacer.appOverride = nil
         TranslationService.shared.providerOverride = nil
         PopupController.shared.close()
     }
@@ -272,6 +273,114 @@ final class ReplaceSourceTests: XCTestCase {
         current = "Something else"
         try await assertRefused(model)
         XCTAssertTrue(model.warning?.contains("no longer selected") == true, model.warning ?? "")
+    }
+
+    // MARK: Whether ⌘V arrived
+
+    /// The source app takes ⌘V after this long, reading the clipboard only then; nil: the key press gets lost.
+    private func useApp(pastingAfter delay: Duration?, onPress: @escaping () -> Void = {}) -> (pasteboard: NSPasteboard, presses: () -> Int) {
+        TextReplacer.replacementOverride = nil
+        let pasteboard = NSPasteboard(name: .init("ReplaceSourceTests.\(UUID())"))
+        addTeardownBlock { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        pasteboard.setString("original clipboard", forType: .string)
+        var presses = 0
+        TextReplacer.appOverride = (pasteboard, { [unowned self] key in
+            guard key == Keyboard.vKey else { return true }
+            presses += 1
+            onPress()
+            guard let delay else { return true }
+            Task {
+                try? await Task.sleep(for: delay)
+                self.pasted.append(pasteboard.string(forType: .string) ?? "")
+                self.current = ""
+            }
+            return true
+        })
+        return (pasteboard, { presses })
+    }
+
+    private func assertLost(_ model: TranslationPopupModel, _ app: (pasteboard: NSPasteboard, presses: () -> Int), line: UInt = #line) async throws {
+        try await assertRefused(model, line: line)
+        XCTAssertTrue(model.warning?.contains("didn’t take the paste") == true, model.warning ?? "", line: line)
+        XCTAssertEqual(app.presses(), 1, "never pressed again by itself", line: line)
+        XCTAssertEqual(app.pasteboard.string(forType: .string), "original clipboard", line: line)
+    }
+
+    func testASlowPasteStillGetsTheTranslation() async throws {
+        for delay in [0, 300, 800] {
+            pasted = []
+            let model = try await openReading(), app = useApp(pastingAfter: .milliseconds(delay))
+            try await assertReplaced(model)
+            XCTAssertEqual(app.pasteboard.string(forType: .string), "original clipboard", "after \(delay) ms")
+            XCTAssertNil(model.warning)
+        }
+    }
+
+    func testALostPasteShowsThePopupAgain() async throws {
+        let model = try await openReading()
+        try await assertLost(model, useApp(pastingAfter: nil))
+        _ = useApp(pastingAfter: .milliseconds(50))
+        try await assertReplaced(model)
+    }
+
+    func testALostPasteOverAWholeField() async throws {
+        let model = try await openRewritePreview(isWholeField: true)
+        try await assertLost(model, useApp(pastingAfter: nil))
+        _ = useApp(pastingAfter: .milliseconds(300))
+        try await assertReplaced(model)
+    }
+
+    /// Nothing can be concluded, so nothing is said; the app only gets more time to read the clipboard.
+    func testNoConclusionWithoutTheTextOrTheFocus() async throws {
+        for losesFocus in [false, true] {
+            pasted = []
+            focus = .init(processID: app, field: field)
+            let model = try await openReading()
+            let app = useApp(pastingAfter: .milliseconds(300)) { [unowned self] in
+                if losesFocus { focus = .init(processID: otherApp, field: otherField) } else { current = nil }
+            }
+            let start = ContinuousClock.now
+            try await assertReplaced(model)
+            XCTAssertLessThan(start.duration(to: .now), .milliseconds(900))
+            XCTAssertNil(model.warning)
+            XCTAssertEqual(app.pasteboard.string(forType: .string), "original clipboard")
+        }
+    }
+
+    func testATranslationEqualToTheOriginalSaysNothing() async throws {
+        let model = try await openReading("Bản dịch"), app = useApp(pastingAfter: nil)
+        model.onReplace?()
+        for _ in 0..<60 where PopupController.shared.isVisible { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertFalse(PopupController.shared.isVisible)
+        XCTAssertNil(model.warning)
+        XCTAssertEqual(app.presses(), 1)
+    }
+
+    func testWhatTheUserCopiesMeanwhileIsKept() async throws {
+        for isLost in [false, true] {
+            pasted = []
+            let model = try await openReading()
+            var pasteboard: NSPasteboard?
+            let app = useApp(pastingAfter: isLost ? nil : .milliseconds(50)) {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(90))
+                    pasteboard?.clearContents()
+                    pasteboard?.setString("copied by the user", forType: .string)
+                }
+            }
+            pasteboard = app.pasteboard
+            if isLost { try await assertRefused(model) } else { try await assertReplaced(model) }
+            XCTAssertEqual(app.pasteboard.string(forType: .string), "copied by the user", "lost: \(isLost)")
+        }
+    }
+
+    /// ⌥R without the popup only keeps the translation on the clipboard for longer.
+    func testDirectRewriteWaitsForASlowApp() async throws {
+        _ = useApp(pastingAfter: .milliseconds(300))
+        let isDone = await TextReplacer.replace(with: .init(string: "Hello"), selectAll: false)
+        XCTAssertTrue(isDone)
+        XCTAssertEqual(pasted, ["Hello"])
     }
 
     func testPopupOpenedDuringTheCheckIsNotTouched() async throws {
