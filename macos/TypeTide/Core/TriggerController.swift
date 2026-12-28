@@ -175,7 +175,7 @@ final class TriggerController {
         if !SelectionCapture.isReadOnly(element) {
             model.onReplace = { [weak self, weak model] in
                 guard let self, let model else { return }
-                Task { await self.replace(source, with: model) }
+                self.replace(source, with: model)
             }
         }
         model.onRetarget = { [weak self, weak model] newTarget in
@@ -191,13 +191,23 @@ final class TriggerController {
     /// Paste the popup's translation over the text it came from, and close the popup.
     /// The popup can outlive an app switch or a new selection: if the original text isn't surely there anymore,
     /// nothing is pasted and the popup stays.
-    private func replace(_ source: ReplaceSource, with model: TranslationPopupModel) async {
+    private func replace(_ source: ReplaceSource, with model: TranslationPopupModel) {
+        guard !model.isReplacing, !model.translation.isEmpty, PopupController.shared.currentModel === model else { return }
+        // Before anything waits: a second click must not paste a second time.
+        model.isReplacing = true
+        Task {
+            await paste(model, over: source)
+            model.isReplacing = false
+        }
+    }
+
+    private func paste(_ model: TranslationPopupModel, over source: ReplaceSource) async {
         let popup = PopupController.shared, target = source.target
-        guard !model.translation.isEmpty, popup.currentModel === model else { return }
         if let app = target.app, NSWorkspace.shared.frontmostApplication != app {
             app.activate()
             try? await Task.sleep(for: .milliseconds(200))
         }
+        guard popup.currentModel === model else { return }   // a newer popup took its place
         // Key focus returns to the source app a moment after the panel leaves the screen.
         popup.setHidden(true)
         try? await Task.sleep(for: .milliseconds(80))
@@ -342,7 +352,7 @@ final class TriggerController {
             model.onDismiss = { [weak self] in self?.streamTask?.cancel() }
             model.onReplace = { [weak self, weak model] in
                 guard let self, let model else { return }
-                Task { await self.replace(source, with: model) }
+                self.replace(source, with: model)
             }
             model.onRetarget = { [weak self, weak model] newTarget in
                 guard let self, let model else { return }

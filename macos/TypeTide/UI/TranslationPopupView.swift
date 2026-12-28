@@ -47,6 +47,8 @@ final class TranslationPopupModel: ObservableObject {
     var onProfileChange: ((LLMProfile) -> Void)?
     /// 弹窗关闭时取消仍在进行的请求
     var onDismiss: (() -> Void)?
+    /// From the click on Replace until the popup closes or comes back.
+    var isReplacing = false
 
     var result: FormattedText { .init(string: translation, isMarkdown: isMarkdown) }
     var isTranslating: Bool { phase == .waiting || phase == .flowing }

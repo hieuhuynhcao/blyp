@@ -84,6 +84,28 @@ final class ReplaceSourceTests: XCTestCase {
         try await assertReplaced(openReading())
     }
 
+    func testClickingTwicePastesOnce() async throws {
+        for pause in [0, 40, 120] {
+            pasted = []
+            let model = try await openReading()
+            model.onReplace?()
+            if pause > 0 { try await Task.sleep(for: .milliseconds(pause)) }
+            model.onReplace?()
+            try await Task.sleep(for: .milliseconds(500))
+            XCTAssertEqual(pasted, ["Bản dịch"], "second click after \(pause) ms")
+            XCTAssertFalse(PopupController.shared.isVisible)
+        }
+    }
+
+    func testClickingTwiceWithoutSuccessAndThenAgain() async throws {
+        let model = try await openReading()
+        current = "Something else"
+        model.onReplace?()
+        try await assertRefused(model)
+        current = "The original text"
+        try await assertReplaced(model)
+    }
+
     func testAnotherSelectionAndThenTheOriginalAgain() async throws {
         let model = try await openReading()
         current = "Something else"
