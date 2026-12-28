@@ -448,6 +448,40 @@ final class TwoColumnPaperTests: XCTestCase {
             """)
     }
 
+    func testNamesNumbersAndBracketsDoNotTurnTheRuleOff() {
+        let text = """
+            No part of this book may be copied or shared in any form without the
+            written consent of the owner. Requests should be sent to the office at
+            (555) 010-4477, fax (555) 010-4478, or by letter to the Permissions
+            Department, Example Press, 12 River Street, Springfield, or by phone to
+            Anna Example, Head of Rights, at the same address. The terms are set by
+            Example Press for all countries.
+            """
+        XCTAssertEqual(read(text), text.replacing("\n", with: " "))
+    }
+
+    /// The web address counts as it was written, not as the capital-free mark that stands in for it.
+    func testAWebAddressIsNotACapital() {
+        let text = """
+            The timetable of the garden club is printed every spring and
+            sent to all members. Anyone else can read it for free at
+            https://garden.example/timetable or ask for a copy from
+            Anna Example, who keeps the list, at the front desk of the
+            Harbor City library on weekdays.
+            """
+        XCTAssertEqual(read(text), text.replacing("\n", with: " "))
+    }
+
+    /// Nothing here goes on in lowercase, so an address alone must not turn the rule on.
+    func testTitlesFollowedByWebAddresses() {
+        assertKept("""
+            A short history of gardens along the northern coast
+            https://garden.example/history
+            How to read the wind before the first autumn storm
+            https://garden.example/wind
+            """)
+    }
+
     func testAListWithoutBulletsAndOneWrappedItem() {
         // The older rule joins the wrapped item; the new one must not go on to join the others.
         XCTAssertEqual(read("""

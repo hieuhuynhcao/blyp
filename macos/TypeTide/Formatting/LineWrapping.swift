@@ -20,11 +20,12 @@ nonisolated struct LineWrapping {
             let width = Self.width(of: block.filter { !isSingleWord($0) }.map { originals[$0].count })
             if width >= 40, !hasFixedLines(block) {
                 for index in block { widths[index] = Double(width) }
-                // In prose many lines go on with a lowercase word; in a list without bullets hardly any do.
-                let next = block.dropLast().filter { isFull($0) && !endsSentence($0) && !startsItsOwnLine($0 + 1) }
-                    .compactMap { lines[$0 + 1].text.first }.filter(\.isLetter)
-                let lowercase = next.filter(\.isLowercase).count
-                if lowercase == 0 || Double(lowercase) < Double(next.count) * 0.4 { for index in block { widths[index] = nil } }
+                // In prose many lines go on with something other than a capital; in a list without bullets hardly any do.
+                let next = block.dropLast().filter { isFull($0) && !endsSentence($0) && !startsItsOwnLine($0 + 1) }.map { $0 + 1 }
+                let other = next.filter { originals[$0].first?.isUppercase != true }.count
+                // A web address alone proves nothing, so this looks at the line without it.
+                let isProse = next.contains { lines[$0].text.first?.isLowercase == true }
+                if !isProse || Double(other) < Double(next.count) * 0.4 { for index in block { widths[index] = nil } }
             }
             start = end
         }
