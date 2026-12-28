@@ -32,6 +32,7 @@ final class ReplaceSourceTests: XCTestCase {
         RewriteTarget.currentOverride = nil
         RewriteTarget.bringToFrontOverride = nil
         ReplaceSource.currentTextOverride = nil
+        ReplaceSource.appNameOverride = nil
         TextReplacer.replacementOverride = nil
         TextReplacer.appOverride = nil
         TranslationService.shared.providerOverride = nil
@@ -217,6 +218,23 @@ final class ReplaceSourceTests: XCTestCase {
         let requests = moveAway(comesBackAfter: nil)
         try await assertRefused(model)
         XCTAssertEqual(requests(), 0)
+    }
+
+    func testAnAppThatHasQuitIsSaidToHaveQuit() async throws {
+        let ended = Process()
+        ended.executableURL = URL(filePath: "/usr/bin/true")
+        try ended.run()
+        ended.waitUntilExit()
+        ReplaceSource.appNameOverride = "Drafts"
+        for (id, hasQuit) in [(ended.processIdentifier, true), (app, false)] {
+            focus = .init(processID: id, field: field)
+            let model = try await openReading()
+            _ = moveAway(comesBackAfter: nil)
+            try await assertRefused(model)
+            XCTAssertEqual(model.warning, hasQuit
+                ? "Nothing was replaced: Drafts has quit. Use Copy instead."
+                : "Nothing was replaced: Blyp couldn’t return to Drafts. Open that app again and click Replace, or use Copy.")
+        }
     }
 
     func testTheUserGoesElsewhereWhileWaiting() async throws {

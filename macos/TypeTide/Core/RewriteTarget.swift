@@ -26,6 +26,8 @@ struct RewriteTarget {
 
     var app: NSRunningApplication? { processID.flatMap { NSRunningApplication(processIdentifier: $0) } }
 
+    var hasQuit: Bool { processID != nil && app?.isTerminated ?? true }
+
     /// Both the app and the field are known and still have the focus. An unknown field never counts:
     /// pasting without asking needs certainty.
     var isFocused: Bool {

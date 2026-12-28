@@ -17,13 +17,18 @@ struct ReplaceSource {
 #if DEBUG
     /// Tests stand in for the text in the source app.
     static var currentTextOverride: (() -> String?)?
+    static var appNameOverride: String?
 #endif
 
     init(target: RewriteTarget, original: String, isWholeField: Bool) {
         self.target = target
         self.original = original
         self.isWholeField = isWholeField
+#if DEBUG
+        appName = Self.appNameOverride ?? target.app?.localizedName
+#else
         appName = target.app?.localizedName
+#endif
         let text = Self.reportedText(in: target.field, isWholeField: isWholeField)
         func letters(_ text: String) -> String { text.filter { $0.isLetter || $0.isNumber } }
         reported = text.flatMap { letters($0) == letters(original) ? $0 : nil }

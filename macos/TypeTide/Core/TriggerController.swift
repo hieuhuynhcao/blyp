@@ -226,7 +226,9 @@ final class TriggerController {
         popup.setHidden(false)
         model.warningOffersRetry = false
         if !target.isAppFocused, let name = source.appName {
-            model.warning = tr("Nothing was replaced: Blyp couldn’t return to %@. Open that app again and click Replace, or use Copy.", name)
+            model.warning = target.hasQuit
+                ? tr("Nothing was replaced: %@ has quit. Use Copy instead.", name)
+                : tr("Nothing was replaced: Blyp couldn’t return to %@. Open that app again and click Replace, or use Copy.", name)
             return
         }
         if isUnchanged, source.isOriginalStillThere() == true {

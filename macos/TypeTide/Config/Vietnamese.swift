@@ -367,6 +367,8 @@ nonisolated enum Vietnamese {
             "Chưa thay chữ: không quay lại được %@. Hãy mở lại app đó rồi bấm Thay chữ, hoặc dùng Sao chép.",
         "Nothing was replaced: the app didn’t take the paste. Click Replace again, or use Copy.":
             "Chưa thay chữ: app chưa nhận lệnh dán. Hãy bấm Thay chữ lần nữa, hoặc dùng Sao chép.",
+        "Nothing was replaced: %@ has quit. Use Copy instead.":
+            "Chưa thay chữ: %@ đã đóng. Hãy dùng Sao chép.",
         "Nothing was replaced: the text field has changed, or this app doesn’t report it. Use Copy instead.":
             "Chưa thay chữ: nội dung ô đã đổi, hoặc app này không cho biết. Hãy dùng Sao chép.",
         "Nothing was replaced: the original text is no longer selected, or this app doesn’t report it. Select it again and click Replace, or use Copy.":
