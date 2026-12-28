@@ -54,6 +54,43 @@ final class UpdateCheckerTests: XCTestCase {
         }
     }
 
+    func testEachNewVersionIsAnnouncedOnce() async {
+        var announced: [String] = []
+        func run(_ latest: String, isManual: Bool = false) async {
+            let checker = checker("1.0.0", #"{"tag_name":"v\#(latest)"}"#)
+            checker.announce = { announced.append($0) }
+            if isManual { await checker.checkNow() } else { await checker.checkInBackground() }
+        }
+        await run("1.0.0")
+        XCTAssertEqual(announced, [])
+        await run("1.1.0")
+        await run("1.1.0")
+        XCTAssertEqual(announced, ["1.1.0"], "once, also after a restart")
+        await run("1.2.0", isManual: true)
+        await run("1.2.0")
+        XCTAssertEqual(announced, ["1.1.0"], "whoever clicked Check Now has already read it in Settings")
+        await run("1.3.0")
+        XCTAssertEqual(announced, ["1.1.0", "1.3.0"])
+    }
+
+    func testNoticeDoesNotTakeTheFocus() throws {
+        let active = NSApp.isActive, key = NSApp.keyWindow
+        var updated = 0
+        UpdateNotice.show(version: "9.9.9") { updated += 1 }
+        let panel = try XCTUnwrap(UpdateNotice.panel)
+        XCTAssertTrue(panel.isVisible)
+        XCTAssertFalse(panel.canBecomeKey)
+        XCTAssertFalse(panel.canBecomeMain)
+        XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+        XCTAssertEqual(NSApp.isActive, active)
+        XCTAssertTrue(NSApp.keyWindow === key)
+        let screen = try XCTUnwrap(panel.screen ?? NSScreen.main)
+        XCTAssertTrue(screen.visibleFrame.contains(panel.frame))
+        UpdateNotice.close()
+        XCTAssertNil(UpdateNotice.panel)
+        XCTAssertEqual(updated, 0, "nothing starts without a click")
+    }
+
     func testAtMostOncePerDay() async {
         let checker = checker("1.0.0", #"{"tag_name":"v1.0.0"}"#)
         XCTAssertTrue(checker.isAutomatic)

@@ -89,9 +89,9 @@ private struct UpdateBanner: View {
             Image(systemName: "arrow.down.circle.fill")
                 .foregroundStyle(Theme.accent)
                 .accessibilityHidden(true)
-            Text(tr("Blyp %@ is available.", version))
+            Text(tr("Blyp %@ is available", version))
             Spacer()
-            Button(tr("Download")) { UpdateChecker.shared.openDownloadPage() }
+            Button(tr("Update")) { UpdateChecker.shared.openDownloadPage() }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
         }

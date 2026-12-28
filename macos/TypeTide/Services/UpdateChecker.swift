@@ -10,6 +10,7 @@ final class UpdateChecker: ObservableObject {
         static let automatic = "checksForUpdates"
         static let lastCheck = "lastUpdateCheck"
         static let latest = "latestVersion"
+        static let announced = "announcedVersion"
     }
     enum Status { case idle, checking, upToDate, failed }
     typealias Fetch = (URL) async throws -> (Data, Int)
@@ -21,14 +22,17 @@ final class UpdateChecker: ObservableObject {
 
     @Published private(set) var newVersion: String?
     @Published private(set) var status = Status.idle
+    var announce: (String) -> Void = { _ in }
 
     private let defaults: UserDefaults
     private let current: String
     private let fetch: Fetch
     private var schedule: Task<Void, Never>?
 
+    static let installedVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+
     init(defaults: UserDefaults = .standard,
-         current: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0",
+         current: String = UpdateChecker.installedVersion,
          fetch: @escaping Fetch = UpdateChecker.request) {
         self.defaults = defaults
         self.current = current
@@ -48,7 +52,7 @@ final class UpdateChecker: ObservableObject {
                 var wait = Self.day
                 if isAutomatic {
                     wait = timeUntilDue()
-                    if wait <= 0 { wait = await check() ? Self.day : 60 * 60 }
+                    if wait <= 0 { wait = await checkInBackground() ? Self.day : 60 * 60 }
                 }
                 try? await Task.sleep(for: .seconds(wait), tolerance: .seconds(60))
             }
@@ -58,6 +62,22 @@ final class UpdateChecker: ObservableObject {
     func timeUntilDue(now: Date = .now) -> TimeInterval {
         guard let last = defaults.object(forKey: Key.lastCheck) as? Date, last <= now else { return 0 }
         return Self.day - now.timeIntervalSince(last)
+    }
+
+    /// Each version is announced once, and not if the user just asked and reads the answer in Settings.
+    @discardableResult
+    func checkInBackground() async -> Bool {
+        let succeeded = await check()
+        if let newVersion, defaults.string(forKey: Key.announced) != newVersion {
+            defaults.set(newVersion, forKey: Key.announced)
+            announce(newVersion)
+        }
+        return succeeded
+    }
+
+    func checkNow() async {
+        await check()
+        if let newVersion { defaults.set(newVersion, forKey: Key.announced) }
     }
 
     @discardableResult

@@ -20,7 +20,7 @@ struct GeneralSettingsView: View {
         case .checking: tr("Checking…")
         case .failed: tr("Can't check for new versions. Try again later.")
         case .idle, .upToDate:
-            if let version = updates.newVersion { tr("Blyp %@ is available.", version) }
+            if let version = updates.newVersion { tr("Blyp %@ is available", version) }
             else if updates.status == .upToDate { tr("Blyp is up to date.") }
             else { nil }
         }
@@ -97,16 +97,23 @@ struct GeneralSettingsView: View {
             }
 
             Section {
+                LabeledContent {
+                    Text(UpdateChecker.installedVersion)
+                } label: {
+                    SettingsLabel(symbol: "number", color: .gray, title: tr("Version"))
+                }
                 Toggle(isOn: $checksForUpdates) {
                     SettingsLabel(symbol: "arrow.triangle.2.circlepath", color: .blue, title: tr("Check for new versions automatically"))
                 }
                 HStack {
                     if let message = updateMessage { Text(message).foregroundStyle(.secondary) }
                     Spacer()
-                    Button(tr("Check Now")) { Task { await updates.check() } }
+                    Button(tr("Check Now")) { Task { await updates.checkNow() } }
                         .disabled(updates.status == .checking)
+                    if updates.newVersion != nil {
+                        Button(tr("Update")) { updates.openDownloadPage() }.buttonStyle(.borderedProminent)
+                    }
                 }
-                SettingsNote(text: tr("Once a day, Blyp asks GitHub for the latest version number. Nothing you translate is sent."))
             } header: {
                 SettingsSectionHeader(symbol: "arrow.down.circle.fill", color: .blue, title: tr("Updates"))
             }

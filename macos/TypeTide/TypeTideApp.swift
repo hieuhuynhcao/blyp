@@ -176,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 #if BENCHMARK
         Benchmark.run()
 #elseif !DEBUG
+        UpdateChecker.shared.announce = { UpdateNotice.show(version: $0) { UpdateChecker.shared.openDownloadPage() } }
         UpdateChecker.shared.start()
 #endif
     }
@@ -223,7 +224,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusMenu.removeAllItems()
 
         if let version = UpdateChecker.shared.newVersion {
-            let update = NSMenuItem(title: tr("Blyp %@ is available…", version), action: #selector(openDownloadPage), keyEquivalent: "")
+            let notice = NSMenuItem(title: tr("Blyp %@ is available", version), action: nil, keyEquivalent: "")
+            notice.isEnabled = false
+            statusMenu.addItem(notice)
+            let update = NSMenuItem(title: tr("Update"), action: #selector(openDownloadPage), keyEquivalent: "")
             update.target = self
             update.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)
             statusMenu.addItem(update)

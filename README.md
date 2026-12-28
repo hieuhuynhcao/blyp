@@ -38,7 +38,7 @@ Thích dùng chuột hơn? Bật icon nổi để bấm dịch ngay sau khi bôi
 - 11 ngôn ngữ: Việt, Anh, Trung, Hindi, Tây Ban Nha, Pháp, Ả Rập, Bengal, Nga, Bồ Đào Nha, Indonesia. Riêng tiếng Bengal cần dùng LLM.
 - Giao diện tiếng Việt và tiếng Anh.
 - Theo dõi số token và chi phí ước tính của từng LLM cloud.
-- Báo khi có bản mới, tắt được bất cứ lúc nào.
+- Báo khi có bản mới, tắt được bất cứ lúc nào. Mỗi ngày Blyp chỉ hỏi GitHub số phiên bản mới nhất một lần, không gửi nội dung bạn dịch.
 
 ## Cài đặt
 
