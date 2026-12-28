@@ -40,7 +40,7 @@ enum TextReplacer {
 #endif
         let saved = PasteboardHelper.snapshot(from: pb)
 
-        text.write(to: pb)
+        text.write(to: pb, plainOnly: !text.isMarkdown)
         let changeCount = pb.changeCount
 
         if selectAll {

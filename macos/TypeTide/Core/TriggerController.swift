@@ -398,7 +398,8 @@ final class TriggerController {
                     text: cap.text, document: cap.document, from: dir.from, to: dir.to, style: style,
                     prompt: PromptStore.shared.rewritePrompt)
                 guard isCurrentRewrite(requestID) else { return }
-                let result = FormattedText(string: translated, isMarkdown: cap.document != nil)
+                let result = FormattedText(string: translated, isMarkdown: cap.document != nil,
+                                           source: TranslationService.shared.provider().usesPrompt ? SymbolSource(cap.text) : nil)
                 if await !TextReplacer.replace(with: result, selectAll: cap.isWholeField, hasFocus: { target.isFocused }),
                    isCurrentRewrite(requestID) { showUnpasted(result) }
             } catch {

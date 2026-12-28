@@ -30,14 +30,10 @@ struct TranslationTextView: NSViewRepresentable {
         /// Copies without the popup's text color, which would be white in dark mode.
         override func copy(_ sender: Any?) {
             guard let storage = textStorage, selectedRange().length > 0 else { return }
-            let selection = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: selectedRange()))
-            let range = NSRange(location: 0, length: selection.length)
-            selection.removeAttribute(.foregroundColor, range: range)
-            let item = NSPasteboardItem()
-            if copiesFormatting, let rtf = selection.rtf(from: range, documentAttributes: [:]) { item.setData(rtf, forType: .rtf) }
-            item.setString(selection.string.replacingOccurrences(of: "\u{2028}", with: "\n"), forType: .string)
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.writeObjects([item])
+            var hasScripts = false
+            storage.enumerateAttribute(.baselineOffset, in: selectedRange()) { shift, _, _ in hasScripts = hasScripts || shift != nil }
+            FormattedText.write(selectedRange(), of: storage, to: .general,
+                                keepsFormatting: copiesFormatting || (hasScripts && AppSettings.keepsFormatting))
         }
         var copiesFormatting = false
 

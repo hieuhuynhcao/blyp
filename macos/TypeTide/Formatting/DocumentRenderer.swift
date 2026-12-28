@@ -96,6 +96,21 @@ enum DocumentRenderer {
         }
     }
 
+    /// For RTF: subscripts and superscripts as such, which other apps make smaller themselves.
+    static func withRealScripts(_ text: NSAttributedString) -> NSMutableAttributedString {
+        let out = NSMutableAttributedString(attributedString: text)
+        text.enumerateAttribute(.formula, in: NSRange(location: 0, length: text.length)) { mark, range, _ in
+            guard let mark = mark as? FormulaMark else { return }
+            text.enumerateAttribute(.baselineOffset, in: range) { shift, range, _ in
+                guard let shift = shift as? Double else { return }
+                out.removeAttribute(.baselineOffset, range: range)
+                out.addAttributes([.superscript: shift > 0 ? 1 : -1, .font: mark.font], range: range)
+            }
+            out.removeAttribute(.formula, range: range)
+        }
+        return out
+    }
+
     private static func attributes(size: Double, color: NSColor?, style: NSParagraphStyle) -> [NSAttributedString.Key: Any] {
         var attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: size), .paragraphStyle: style]
         attributes[.foregroundColor] = color
@@ -180,6 +195,12 @@ nonisolated enum HTMLWriter {
     private static func inline(_ spans: [RichDocument.Span]) -> String {
         spans.map { span in
             var text = escape(span.text).replacingOccurrences(of: "\n", with: "<br>")
+            if let symbol = span.symbol {
+                text = symbol.runs.map { run in
+                    let tag = run.script < 0 ? "sub" : "sup"
+                    return run.script == 0 ? escape(run.text) : "<\(tag)>\(escape(run.text))</\(tag)>"
+                }.joined()
+            }
             if span.code { text = "<code>\(text)</code>" }
             if span.italic { text = "<em>\(text)</em>" }
             if span.bold { text = "<strong>\(text)</strong>" }

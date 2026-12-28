@@ -60,16 +60,49 @@ struct FormattedText {
     }
 
     /// HTML, RTF and plain text together, so the target app picks the best one it knows.
+    /// Text without formatting is only plain, unless it has subscripts or superscripts to keep.
     func write(to pasteboard: NSPasteboard, plainOnly: Bool = false) {
         let item = NSPasteboardItem()
-        if !plainOnly, let document {
+        if !plainOnly, let document = document ?? scriptDocument {
             item.setString(HTMLWriter.string(document), forType: .html)
-            let text = DocumentRenderer.render(document, fontSize: 13, color: nil).text
+            let text = DocumentRenderer.withRealScripts(attributed(fontSize: 13, color: nil))
             if let rtf = text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:]) {
                 item.setData(rtf, forType: .rtf)
             }
         }
         item.setString(plain, forType: .string)
+        pasteboard.clearContents()
+        pasteboard.writeObjects([item])
+    }
+
+    /// Plain text as one paragraph for HTML, which would drop the spaces a line starts with.
+    private var scriptDocument: RichDocument? {
+        guard AppSettings.keepsFormatting, var spans = formulaSpans, spans.contains(where: { $0.symbol?.hasScripts == true }) else { return nil }
+        for index in spans.indices where spans[index].symbol == nil {
+            spans[index].text.replace(/(?:^|\n)[ \t]+/) { match in
+                guard index == 0 || match.0.first == "\n" else { return String(match.0) }
+                return match.0.map { $0 == " " ? "\u{A0}" : $0 == "\t" ? "\u{A0}\u{A0}\u{A0}\u{A0}" : String($0) }.joined()
+            }
+        }
+        return RichDocument(blocks: [.init(kind: .paragraph, spans: spans)])
+    }
+
+    /// Copies a part of the text in the popup, without its color, which would be white in dark mode.
+    static func write(_ range: NSRange, of text: NSAttributedString, to pasteboard: NSPasteboard, keepsFormatting: Bool) {
+        let selection = DocumentRenderer.withRealScripts(text.attributedSubstring(from: range))
+        // A formula that is only partly selected is copied as it looks.
+        var plain = ""
+        text.enumerateAttribute(.formula, in: range) { mark, part, _ in
+            var whole = NSRange()
+            if let mark = mark as? FormulaMark,
+               text.attribute(.formula, at: part.location, longestEffectiveRange: &whole, in: NSRange(location: 0, length: text.length)) != nil,
+               whole == part { plain += mark.plain } else { plain += (text.string as NSString).substring(with: part) }
+        }
+        let range = NSRange(location: 0, length: selection.length)
+        selection.removeAttribute(.foregroundColor, range: range)
+        let item = NSPasteboardItem()
+        if keepsFormatting, let rtf = selection.rtf(from: range, documentAttributes: [:]) { item.setData(rtf, forType: .rtf) }
+        item.setString(plain.replacingOccurrences(of: "\u{2028}", with: "\n"), forType: .string)
         pasteboard.clearContents()
         pasteboard.writeObjects([item])
     }

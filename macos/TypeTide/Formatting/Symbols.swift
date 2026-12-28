@@ -29,6 +29,8 @@ final class SymbolSource {
     private let text: String
     let hasDollar: Bool
     private var forms: [String: String] = [:]
+    /// By `isPartial`.
+    fileprivate var lastScan: [Bool: (text: String, pieces: [SymbolScanner.Piece], length: Int)] = [:]
     private lazy var words = Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
     private lazy var folded = Self.folding(text)
 
@@ -111,12 +113,15 @@ enum SymbolScanner {
 
     /// The part of an unfinished text that can be shown, still in LaTeX.
     static func settled(_ text: String, source: SymbolSource) -> String {
-        String(text.prefix(read(text, source: source, isPartial: true).length))
+        guard text.contains("$") || text.contains("\\") else { return text }
+        return String(text.prefix(read(text, source: source, isPartial: true).length))
     }
 
     /// `length` is how many characters of the text the pieces stand for.
     private static func read(_ text: String, source: SymbolSource, isPartial: Bool) -> (pieces: [Piece], length: Int) {
         guard text.contains("$") || text.contains("\\") else { return (text.isEmpty ? [] : [.text(text)], text.count) }
+        // Showing and measuring one update asks for the same text several times.
+        if let last = source.lastScan[isPartial], last.text == text { return (last.pieces, last.length) }
         let characters = Array(text), protected = protected(text, count: characters.count)
         var pieces: [Piece] = [], buffer = "", index = 0
         scanning: while index < characters.count {
@@ -150,6 +155,7 @@ enum SymbolScanner {
             index += literal
         }
         if !buffer.isEmpty { pieces.append(.text(buffer)) }
+        source.lastScan[isPartial] = (text, pieces, index)
         return (pieces, index)
     }
 

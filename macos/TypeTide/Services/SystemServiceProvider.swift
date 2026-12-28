@@ -33,9 +33,11 @@ class SystemServiceProvider: NSObject {
 
     private func translate(_ text: String) async -> String {
         do {
-            return try await TranslationService.shared.translateFully(
+            let translation = try await TranslationService.shared.translateFully(
                 text: text, from: nil, to: LanguageConfig.targetLanguage,
                 prompt: PromptStore.shared.rewritePrompt)
+            let source = TranslationService.shared.provider().usesPrompt ? SymbolSource(text) : nil
+            return FormattedText(string: translation, source: source).plain
         } catch {
             return text
         }

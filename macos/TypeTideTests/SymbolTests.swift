@@ -276,6 +276,145 @@ final class SymbolDisplayTests: XCTestCase {
     }
 }
 
+@MainActor
+final class SymbolCopyTests: XCTestCase {
+    private let source = SymbolSource("Let QN and x2 be numbers")
+    private let pasteboard = NSPasteboard(name: .init("symbols-\(UUID().uuidString)"))
+    private var pasted: String? { pasteboard.string(forType: .string) }
+    private var html: String? { pasteboard.string(forType: .html) }
+    private var rtf: String? { pasteboard.data(forType: .rtf).map { String(decoding: $0, as: UTF8.self) } }
+
+    override func tearDown() async throws {
+        pasteboard.releaseGlobally()
+        TextReplacer.replacementOverride = nil
+        TranslationService.shared.providerOverride = nil
+        RewriteTarget.currentOverride = nil
+        PopupController.shared.close()
+    }
+
+    /// Only for this process: other test classes read the real settings at the same time.
+    private func with(_ settings: [String: Any], _ work: () async throws -> Void) async rethrows {
+        let saved = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        UserDefaults.standard.setVolatileDomain(saved.merging(settings) { $1 }, forName: UserDefaults.argumentDomain)
+        defer { UserDefaults.standard.setVolatileDomain(saved, forName: UserDefaults.argumentDomain) }
+        try await work()
+    }
+
+    private func checkRTF(line: UInt = #line) throws {
+        let text = try XCTUnwrap(NSAttributedString(rtf: XCTUnwrap(pasteboard.data(forType: .rtf)), documentAttributes: nil), line: line)
+        func attributes(_ character: String) -> [NSAttributedString.Key: Any] {
+            text.attributes(at: (text.string as NSString).range(of: character).location, effectiveRange: nil)
+        }
+        XCTAssertEqual(attributes("N")[.superscript] as? Int, -1, line: line)
+        XCTAssertEqual(attributes("2")[.superscript] as? Int, 1, line: line)
+        // Word and Pages make the script small themselves.
+        XCTAssertEqual((attributes("N")[.font] as? NSFont)?.pointSize, (attributes("Q")[.font] as? NSFont)?.pointSize, line: line)
+        XCTAssertNil(attributes("G")[.superscript], line: line)
+    }
+
+    func testMarkdownKeepsScriptsInHTMLAndRTF() throws {
+        let text = FormattedText(string: "- **Gọi** $Q_N$ < $x^2$", isMarkdown: true, source: source)
+        text.write(to: pasteboard)
+        XCTAssertEqual(pasted, "- Gọi QN < x2")
+        XCTAssertEqual(html, "<meta charset=\"utf-8\"><ul><li><strong>Gọi</strong> Q<sub>N</sub> &lt; x<sup>2</sup></li></ul>")
+        try checkRTF()
+        text.write(to: pasteboard, plainOnly: true)
+        XCTAssertEqual(pasted, "- Gọi QN < x2")
+        XCTAssertNil(html)
+        XCTAssertNil(rtf)
+    }
+
+    func testPlainTextWithScriptsIsCopiedWithThem() async throws {
+        let text = FormattedText(string: "Gọi $Q_N$\n    và $x^2$", source: source)
+        try await with([AppSettings.Keys.keepsFormatting: true]) {
+            text.write(to: pasteboard)
+            XCTAssertEqual(pasted, "Gọi QN\n    và x2")
+            XCTAssertEqual(html, "<meta charset=\"utf-8\">Gọi Q<sub>N</sub><br>\u{A0}\u{A0}\u{A0}\u{A0}và x<sup>2</sup>")
+            try checkRTF()
+        }
+        await with([AppSettings.Keys.keepsFormatting: false]) {
+            text.write(to: pasteboard)
+            XCTAssertEqual(pasted, "Gọi QN\n    và x2")
+            XCTAssertNil(html)
+            XCTAssertNil(rtf)
+        }
+        // Nothing to gain without a script.
+        FormattedText(string: "Gọi $N$ \\(\\alpha\\)", source: source).write(to: pasteboard)
+        XCTAssertEqual(pasted, "Gọi N α")
+        XCTAssertNil(html)
+    }
+
+    func testCopyingAPartOfThePopup() async throws {
+        let source = try XCTUnwrap(SymbolSource("Let QN be"))
+        for isMarkdown in [false, true] {
+            let text = FormattedText(string: "Gọi $Q_N$, $z_K$ và $x^2$ nhé", isMarkdown: isMarkdown, source: source).attributed(fontSize: 14, color: .white)
+            XCTAssertEqual(text.string, "Gọi QN, zK và x2 nhé")
+            func copy(_ part: String) -> String? {
+                FormattedText.write((text.string as NSString).range(of: part), of: text, to: pasteboard, keepsFormatting: true)
+                return pasted
+            }
+            XCTAssertEqual(copy("QN, zK và x2"), "QN, z_K và x^2", "the source's form, or without $ and braces")
+            try checkRTFColor()
+            XCTAssertEqual(copy("i QN"), "i QN")
+            XCTAssertEqual(copy("K và x"), "K và x", "half a formula is copied as seen")
+            XCTAssertEqual(copy("Gọi"), "Gọi")
+            FormattedText.write((text.string as NSString).range(of: "zK"), of: text, to: pasteboard, keepsFormatting: false)
+            XCTAssertEqual(pasted, "z_K")
+            XCTAssertNil(rtf)
+        }
+    }
+
+    private func checkRTFColor() throws {
+        let text = try XCTUnwrap(NSAttributedString(rtf: XCTUnwrap(pasteboard.data(forType: .rtf)), documentAttributes: nil))
+        XCTAssertNil(text.attribute(.foregroundColor, at: 0, effectiveRange: nil))
+        XCTAssertEqual(text.attribute(.superscript, at: 1, effectiveRange: nil) as? Int, -1)
+    }
+
+    /// The source was plain, so only plain text goes back.
+    func testReplacingPlainTextPastesPlainText() async {
+        var seen: [NSPasteboard.PasteboardType] = [], text: String?
+        await TextReplacer.replace(with: .init(string: "Gọi $Q_N$", source: source), selectAll: false, pasteboard: pasteboard, press: { _ in
+            seen = self.pasteboard.types ?? []
+            text = self.pasted
+            return true
+        })
+        XCTAssertEqual(text, "Gọi QN")
+        XCTAssertFalse(seen.contains(.html) || seen.contains(.rtf))
+    }
+
+    func testDirectRewriteNeverPastesLaTeX() async {
+        var pastes: [String] = []
+        TextReplacer.replacementOverride = { text, _ in pastes.append(text) }
+        let field = AXUIElementCreateApplication(1001)
+        RewriteTarget.currentOverride = { RewriteTarget(processID: 1, field: field) }
+        for (original, reply, expected) in [
+            ("Gọi QN là số quý", "Let $Q_N$ be \\(K_{max}\\)", "Let QN be K_max"),
+            ("Gọi $Q_N$ là số quý", "Let $Q_N$ be", "Let $Q_N$ be"),
+            ("Giá là 5 đô", "It costs $5 or US$6", "It costs $5 or US$6")
+        ] {
+            TranslationService.shared.providerOverride = SymbolProvider(reply: reply)
+            let capture = RewriteCapture(text: original, document: nil, isWholeField: true, element: nil, selectedRange: nil, method: .accessibility)
+            await with([AppSettings.Keys.rewritePreview: false]) {
+                await TriggerController.shared.startRewrite {
+                    await TriggerController.shared.rewrite(capture, in: RewriteTarget.current(), action: .foreignReplace, requestID: $0)
+                }.value
+            }
+            XCTAssertEqual(pastes.last, expected)
+        }
+        XCTAssertEqual(pastes.count, 3)
+    }
+
+    func testServicesNeverReturnLaTeX() async throws {
+        TranslationService.shared.providerOverride = SymbolProvider(reply: "Let $Q_N$ be")
+        pasteboard.clearContents()
+        pasteboard.setString("Gọi QN là số", forType: .string)
+        var error: NSString = ""
+        SystemServiceProvider.shared.translateSelection(pasteboard, userData: "", error: &error)
+        for _ in 0..<100 where pasted == "Gọi QN là số" { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(pasted, "Let QN be")
+    }
+}
+
 private final class SymbolProvider: TranslationProvider {
     let id = "symbols-\(UUID().uuidString)"
     let usesPrompt = true
