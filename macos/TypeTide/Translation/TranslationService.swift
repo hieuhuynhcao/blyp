@@ -44,7 +44,7 @@ final class TranslationService {
                 language.map { Hyphenation.isInDictionary(word, language: $0) } ?? false
             }) : nil)
         // Only for text that is read, never for text that may be replaced.
-        let mayRestoreScripts = joinsLines && provider.usesPrompt && SymbolSource(text) != nil
+        let mayRestoreScripts = joinsLines && provider.restoresScripts && SymbolSource(text) != nil
         let cacheKey = TranslationCache.shared.key(backend: provider.cacheIdentity,
                                                    prompt: provider.usesPrompt ? prompt : nil,
                                                    from: from, to: to, style: style, format: (prepared?.format ?? "plain") + (mayRestoreScripts ? ", scripts" : ""),

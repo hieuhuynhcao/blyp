@@ -82,6 +82,8 @@ protocol TranslationProvider {
     var cacheIdentity: String { get }
     /// False for engines that aren't LLMs: prompts and answer checks don't apply.
     var usesPrompt: Bool { get }
+    /// Whether the model may guess lost subscripts and superscripts (`TranslationPrompt.lostScriptsRule`).
+    var restoresScripts: Bool { get }
     /// Translate separate pieces of one text, in order.
     func translate(_ requests: [TranslationRequest]) async throws -> [String]
     /// 返回译文增量（流式）。调用方负责拼接。
@@ -91,6 +93,7 @@ protocol TranslationProvider {
 extension TranslationProvider {
     var cacheIdentity: String { id }
     var usesPrompt: Bool { true }
+    var restoresScripts: Bool { false }
 
     func translate(_ requests: [TranslationRequest]) async throws -> [String] {
         try await withThrowingTaskGroup(of: (Int, String).self) { group in

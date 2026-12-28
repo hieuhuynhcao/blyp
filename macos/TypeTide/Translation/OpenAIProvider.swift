@@ -22,6 +22,9 @@ struct OpenAIProvider: TranslationProvider {
         [id, baseURL.trimmingTrailingSlash, model, temperature.map { "\($0)" } ?? "default"].joined(separator: "\u{1F}")
     }
 
+    /// Only measured with a cloud model; the small ones on this Mac keep the strict rule.
+    var restoresScripts: Bool { !Endpoint.isLoopback(baseURL) }
+
     init(baseURL: String, apiKey: String, loadKey: (() async throws -> String)? = nil, model: String, temperature: Double? = 0.3,
          onUsage: ((TokenUsage?) -> Void)? = nil) {
         self.baseURL = baseURL

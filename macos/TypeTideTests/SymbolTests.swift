@@ -442,6 +442,19 @@ final class SymbolRuleTests: XCTestCase {
         XCTAssertEqual(provider.last?.symbolRule, TranslationPrompt.strictSymbolRule, "⌥R and Services")
     }
 
+    /// Small models on this Mac haven't been measured.
+    func testOnlyCloudModelsRestoreScripts() async throws {
+        XCTAssertTrue(OpenAIProvider(baseURL: "https://example.com/v1", apiKey: "", model: "m").restoresScripts)
+        XCTAssertFalse(OpenAIProvider(baseURL: "http://127.0.0.1:1234/v1", apiKey: "", model: "m").restoresScripts)
+        for model in ["qwen2.5:3b", "gpt-oss:120b-cloud"] {
+            XCTAssertFalse(OllamaProvider(baseURL: "http://127.0.0.1:11434", model: model).restoresScripts)
+        }
+        let local = SymbolProvider(reply: "Gọi QN là số", restoresScripts: false)
+        TranslationService.shared.providerOverride = local
+        try await translate("Let QN be \(UUID().uuidString.prefix(8))", joinsLines: true)
+        XCTAssertEqual(local.last?.symbolRule, TranslationPrompt.strictSymbolRule)
+    }
+
     func testTheTwoRulesNeverShareACachedResult() async throws {
         let text = "Let QN be \(UUID().uuidString.prefix(8))"
         let document = RichDocument(blocks: [.init(kind: .heading(1), spans: [.init(text: text)])])
@@ -471,7 +484,8 @@ private final class SymbolProvider: TranslationProvider {
     private(set) var count = 0
     private(set) var last: TranslationRequest?
     private let reply: String
-    init(reply: String) { self.reply = reply }
+    let restoresScripts: Bool
+    init(reply: String, restoresScripts: Bool = true) { (self.reply, self.restoresScripts) = (reply, restoresScripts) }
 
     func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> {
         count += 1
