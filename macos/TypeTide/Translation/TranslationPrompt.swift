@@ -16,8 +16,9 @@ enum TranslationPrompt {
 
     /// Reading text that was copied without its subscripts and superscripts, as from a PDF. `SymbolScanner` shows the result.
     static let lostScriptsRule = """
-        - The text was copied from a document, which loses subscripts and superscripts. Only where a mathematical variable or symbol has clearly lost one, restore it with _ or ^ between dollar signs: "QN" is $Q_N$, "x2" is $x^2$. Use no fractions and no other LaTeX command.
-        - Copy everything else exactly as it is in the text, without adding $, _, ^ or \\: abbreviations (SQL, NL, LLM), names of people, products, models and data sets, code, identifiers, units, and variables that lost nothing. If you aren't sure, copy it unchanged.
+        - The text was copied from a document, which loses subscripts and superscripts. Only where a mathematical variable has clearly lost one, restore it: write the whole variable between dollar signs, with braces around more than one character. "QN" is $Q_N$, "wj" is $w_j$, "Qmax" is $Q_{max}$, "x2" is $x^2$, "λ2" is $λ^2$. The text must use it as a quantity: it is defined, computed or compared. Use only _ and ^, no fractions and no LaTeX commands; Greek letters stay as they are. Never write _ or ^ outside dollar signs.
+        - A capital letter with a number, such as T5, S3, Q1 or G2, is a name or label: never give it a subscript. Only a square or another power of a quantity gets its number back, such as R2 for $R^2$.
+        - Copy everything else exactly as it is in the text: abbreviations (SQL, NL, LLM), code, identifiers, units, variables that lost nothing, and names of people, products, models, data sets, files, tables, groups or queries. If you aren't sure, copy it unchanged.
         """
 
     static func formatRules(isMarkdown: Bool, hasPlaceholders: Bool) -> String? {
