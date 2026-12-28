@@ -169,14 +169,13 @@ final class TriggerController {
         let model = PopupController.shared.show(original: text, target: dir.to, anchor: anchor,
                                                 onReplace: nil, dismissOnInteraction: dismissOnInteraction,
                                                 expandingFrom: iconFrame)
-        let sourceApp = NSWorkspace.shared.frontmostApplication
+        let source = ReplaceSource(target: RewriteTarget(processID: RewriteTarget.current().processID, field: element),
+                                   original: text, isWholeField: false)
         model.onDismiss = { [weak self] in self?.streamTask?.cancel() }
         if !SelectionCapture.isReadOnly(element) {
             model.onReplace = { [weak self, weak model] in
-                guard let self, let model, !model.translation.isEmpty else { return }
-                Task { @MainActor in
-                    await self.replaceFromPopup(model.result, selectAll: false, in: sourceApp)
-                }
+                guard let self, let model else { return }
+                Task { await self.replace(source, with: model) }
             }
         }
         model.onRetarget = { [weak self, weak model] newTarget in
@@ -189,29 +188,34 @@ final class TriggerController {
         runTranslationStream(text: text, document: document, from: dir.from, style: .faithful, joinsLines: joinsLines, into: model)
     }
 
-    /// Close the popup and paste into the app the text came from.
-    /// The popup can outlive an app switch, so never paste into whatever is in front now.
-    /// With a rewrite `target`, also goes back to its field. False if nothing was pasted after the popup closed.
-    @discardableResult
-    private func replaceFromPopup(_ text: FormattedText, selectAll: Bool, in app: NSRunningApplication?,
-                                  target: RewriteTarget? = nil) async -> Bool {
-        if let app, NSWorkspace.shared.frontmostApplication != app {
+    /// Paste the popup's translation over the text it came from, and close the popup.
+    /// The popup can outlive an app switch or a new selection: if the original text isn't surely there anymore,
+    /// nothing is pasted and the popup stays.
+    private func replace(_ source: ReplaceSource, with model: TranslationPopupModel) async {
+        let popup = PopupController.shared, target = source.target
+        guard !model.translation.isEmpty, popup.currentModel === model else { return }
+        if let app = target.app, NSWorkspace.shared.frontmostApplication != app {
             app.activate()
             try? await Task.sleep(for: .milliseconds(200))
-            guard NSWorkspace.shared.frontmostApplication == app else {
-                NSSound.beep()
-                return true   // the popup is still open
-            }
         }
-        target?.focusField()
-        let hadKeys = PopupController.shared.isKey
-        PopupController.shared.close()
         // Key focus returns to the source app a moment after the panel leaves the screen.
-        if hadKeys || target?.field != nil { try? await Task.sleep(for: .milliseconds(80)) }
-        return await TextReplacer.replace(with: text, selectAll: selectAll, hasFocus: {
-            guard let target else { return true }
-            return target.field == nil ? target.isAppFocused : target.isFocused
-        })
+        popup.setHidden(true)
+        try? await Task.sleep(for: .milliseconds(80))
+        if target.field != nil, !target.isFocused {
+            target.focusField()
+            try? await Task.sleep(for: .milliseconds(80))
+        }
+        var isDone = await source.isUnchanged()
+        if isDone {
+            isDone = await TextReplacer.replace(with: model.result, selectAll: source.isWholeField, hasFocus: { source.hasFocus })
+        }
+        guard popup.currentModel === model else { return }
+        guard !isDone else { return popup.close() }
+        popup.setHidden(false)
+        model.warningOffersRetry = false
+        model.warning = source.isWholeField
+            ? tr("Nothing was replaced: the text field has changed, or this app doesn’t report it. Use Copy instead.")
+            : tr("Nothing was replaced: the original text is no longer selected, or this app doesn’t report it. Select it again and click Replace, or use Copy.")
     }
 
     // MARK: - 方向决策与共用流式
@@ -325,6 +329,7 @@ final class TriggerController {
 
     func rewrite(_ cap: RewriteCapture, in target: RewriteTarget, action: ShortcutAction, requestID: UInt64) async {
         let style = AppSettings.rewriteStyle
+        let source = ReplaceSource(target: target, original: cap.text, isWholeField: cap.isWholeField)
         let dir = targetOverride(for: action).map { (from: Language.detect(in: cap.text, native: nativeLanguage, foreign: foreignLanguage), to: $0) }
             ?? resolveDirection(text: cap.text, mode: AppSettings.rewriteDirection, isWrite: true)
 
@@ -336,14 +341,8 @@ final class TriggerController {
             model.profile = LLMProfileStore.shared.defaultProfile
             model.onDismiss = { [weak self] in self?.streamTask?.cancel() }
             model.onReplace = { [weak self, weak model] in
-                guard let self, self.isCurrentRewrite(requestID),
-                      let model, !model.translation.isEmpty else { return }
-                Task { @MainActor in
-                    guard self.isCurrentRewrite(requestID) else { return }
-                    let result = model.result
-                    if await !self.replaceFromPopup(result, selectAll: cap.isWholeField, in: target.app, target: target),
-                       self.isCurrentRewrite(requestID) { showUnpasted(result) }
-                }
+                guard let self, let model else { return }
+                Task { await self.replace(source, with: model) }
             }
             model.onRetarget = { [weak self, weak model] newTarget in
                 guard let self, let model else { return }

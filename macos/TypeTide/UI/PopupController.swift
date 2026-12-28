@@ -103,8 +103,14 @@ final class PopupController: NSObject, NSWindowDelegate {
         dismiss?()
     }
 
+    /// Out of the way for a moment, with everything in it kept.
+    func setHidden(_ isHidden: Bool) {
+        if isHidden { panel?.orderOut(nil) } else { panel?.orderFrontRegardless() }
+    }
+
     var isVisible: Bool { panel != nil }
     var closesOnOutsideClick: Bool { clickMonitor != nil }
+    var isOnScreen: Bool { panel?.isVisible == true }
     var isKey: Bool { panel?.isKeyWindow == true }
     var frame: NSRect? { panel == nil ? nil : targetFrame }
 
