@@ -26,8 +26,6 @@ final class TranslationPopupModel: ObservableObject {
     @Published private(set) var phase: Phase = .waiting
     /// 当前目标语言（弹窗顶部可改选，触发 onRetarget 重新翻译）
     @Published var targetLanguage: Language
-    /// While pinned, clicking elsewhere keeps the popup open.
-    @Published var isPinned = false
     @Published var prompt = PromptTemplate.general
     /// The LLM translating here; switching it doesn't change the default.
     @Published var profile = LLMProfile.apple
@@ -131,11 +129,6 @@ struct TranslationPopupView: View {
                     .accessibilityLabel(tr("Translating"))
             }
             Spacer(minLength: 0)
-            iconButton(model.isPinned ? "pin.fill" : "pin",
-                       label: model.isPinned ? tr("Unpin") : tr("Pin"),
-                       help: model.isPinned ? tr("Unpin: clicking elsewhere closes this window")
-                                            : tr("Pin: keep open when clicking elsewhere"),
-                       tint: model.isPinned ? Theme.accent : nil) { model.isPinned.toggle() }
             moreMenu
             iconButton("xmark", label: tr("Close translation"), help: tr("Close (Esc)")) {
                 PopupController.shared.close()
@@ -247,12 +240,12 @@ struct TranslationPopupView: View {
         .accessibilityLabel(tr("More options"))
     }
 
-    private func iconButton(_ symbol: String, label: String, help: String, tint: Color? = nil,
+    private func iconButton(_ symbol: String, label: String, help: String,
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(tint ?? .primary)
+                .foregroundStyle(.primary)
         }
         .buttonStyle(PopupIconButtonStyle())
         .help(help)

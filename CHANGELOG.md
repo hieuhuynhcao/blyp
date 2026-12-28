@@ -7,6 +7,7 @@
 - PDF mở bằng Preview: câu cũng được nối lại. Đổi lại, bảng dịch không giữ chữ in đậm của PDF.
 - Từ bị gạch nối ở cuối dòng được ghép lại ("coun-" và "tries" thành "countries"). Từ có gạch nối thật như "well-known" giữ nguyên.
 - ⌥R, Services và ô đang soạn luôn giữ nguyên từng dòng bạn viết.
+- Bảng dịch ở yên khi bạn bấm ra ngoài hoặc đổi app. Đóng bằng nút X, hoặc bấm vào bảng rồi nhấn Esc. Nút Ghim đã bỏ vì không còn cần.
 - Bảng dịch không còn sót nửa dòng chữ gốc bên dưới bản dịch.
 
 ## 1.0.2

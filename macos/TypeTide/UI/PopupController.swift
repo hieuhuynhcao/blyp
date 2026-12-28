@@ -2,7 +2,7 @@
 //  PopupController.swift
 //  TypeTide
 //
-//  管理单个翻译弹窗 NSPanel：定位、显示、外部点击关闭。
+//  管理单个翻译弹窗 NSPanel：定位、显示、关闭。
 //
 
 import AppKit
@@ -36,10 +36,11 @@ final class PopupController: NSObject, NSWindowDelegate {
     private var fixedEdge = PopupLayout.FixedEdge.top
 
     /// 在锚点附近显示弹窗，返回可写入流式结果的 model。
+    /// It stays open until the user closes it or translates something else; `dismissOnInteraction` is for a mere message.
     /// `expandingFrom` is the floating icon's frame when the popup grows out of it.
     @discardableResult
     func show(original: String, target: Language, anchor: NSRect, onReplace: (() -> Void)?,
-              dismissOnInteraction: Bool = true, expandingFrom source: NSRect? = nil) -> TranslationPopupModel {
+              dismissOnInteraction: Bool = false, expandingFrom source: NSRect? = nil) -> TranslationPopupModel {
         close()
 
         let model = TranslationPopupModel(original: original, target: target)
@@ -103,6 +104,7 @@ final class PopupController: NSObject, NSWindowDelegate {
     }
 
     var isVisible: Bool { panel != nil }
+    var closesOnOutsideClick: Bool { clickMonitor != nil }
     var isKey: Bool { panel?.isKeyWindow == true }
     var frame: NSRect? { panel == nil ? nil : targetFrame }
 
@@ -224,10 +226,7 @@ final class PopupController: NSObject, NSWindowDelegate {
             clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
                 // Answering macOS's question about the API key isn't clicking away.
                 guard !MainActor.assumeIsolated({ LLMProfileStore.shared.mayBeInKeychainDialog(clickAt: event.timestamp) }) else { return }
-                Task { @MainActor in
-                    guard let self, self.currentModel?.isPinned != true else { return }
-                    self.close()
-                }
+                Task { @MainActor in self?.close() }
             }
         }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in

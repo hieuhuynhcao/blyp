@@ -24,7 +24,7 @@ Thích dùng chuột hơn? Bật icon nổi để bấm dịch ngay sau khi bôi
 
 **Thay chữ an toàn.** Nếu bạn chuyển sang app hoặc ô khác khi đang chờ, Blyp không dán nhầm mà hiện bản dịch trong bảng.
 
-**Đẹp và gọn.** Giao diện Liquid Glass, bảng dịch kéo giãn, ghim và chỉnh cỡ chữ được. Viết bằng Swift thuần, không kèm thư viện ngoài.
+**Đẹp và gọn.** Giao diện Liquid Glass, bảng dịch kéo giãn, chỉnh cỡ chữ được và ở yên trên màn hình cho tới khi bạn đóng. Viết bằng Swift thuần, không kèm thư viện ngoài.
 
 ## Riêng tư
 

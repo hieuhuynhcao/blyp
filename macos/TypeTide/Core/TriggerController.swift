@@ -150,18 +150,18 @@ final class TriggerController {
         }
     }
 
-    private func presentCaptureFailure(_ message: String) {
+    func presentCaptureFailure(_ message: String) {
         let mouse = NSEvent.mouseLocation
         let anchor = NSRect(x: mouse.x, y: mouse.y, width: 1, height: 1)
         let model = PopupController.shared.show(original: tr("No selection"), target: nativeLanguage,
-                                                anchor: anchor, onReplace: nil)
+                                                anchor: anchor, onReplace: nil, dismissOnInteraction: true)
         model.failTranslation(message)
     }
 
     /// 显示读翻译弹窗并流式填充（供快捷键 / 图标 / 自动模式共用）。
     /// Lines a PDF or mail wrapped are joined, unless the source can surely be edited: Replace must keep its lines.
     func presentRead(text: String, document: RichDocument? = nil, element: AXUIElement?, range: CFRange?, targetOverride: Language? = nil,
-                     isEditable: Bool? = nil, dismissOnInteraction: Bool = true, expandingFrom iconFrame: NSRect? = nil) {
+                     isEditable: Bool? = nil, dismissOnInteraction: Bool = false, expandingFrom iconFrame: NSRect? = nil) {
         let joinsLines = !(isEditable ?? SelectionCapture.canSetText(element))
         let anchor = PopupPositioner.anchorRect(element: element, range: range)
         let dir = targetOverride.map { (from: Language.detect(in: text, native: nativeLanguage, foreign: foreignLanguage), to: $0) }
@@ -190,7 +190,7 @@ final class TriggerController {
     }
 
     /// Close the popup and paste into the app the text came from.
-    /// A pinned popup can outlive an app switch, so never paste into whatever is in front now.
+    /// The popup can outlive an app switch, so never paste into whatever is in front now.
     /// With a rewrite `target`, also goes back to its field. False if nothing was pasted after the popup closed.
     @discardableResult
     private func replaceFromPopup(_ text: FormattedText, selectAll: Bool, in app: NSRunningApplication?,

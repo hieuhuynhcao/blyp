@@ -77,6 +77,12 @@ final class PopupLayoutTests: XCTestCase {
     }
 }
 
+/// Never answers.
+private struct StalledProvider: TranslationProvider {
+    let id = "stalled"
+    func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> { AsyncThrowingStream { _ in } }
+}
+
 @MainActor
 final class PopupBehaviorTests: XCTestCase {
     private let keys = [AppSettings.Keys.popupSize, AppSettings.Keys.popupFontSize]
@@ -152,6 +158,34 @@ final class PopupBehaviorTests: XCTestCase {
         XCTAssertEqual(text.enclosingScrollView?.contentView.bounds.minY, 0)
         XCTAssertEqual(text.frame.minY, 0)
         XCTAssertEqual(text.textContainerOrigin.y, Theme.Popup.textInset.height)
+    }
+
+    /// Only the user closes a translation: with the close button, Esc, or by translating something else.
+    func testOnlyTheMessageThatNothingWasCapturedClosesOnAnOutsideClick() async throws {
+        TranslationService.shared.providerOverride = StalledProvider()
+        defer { TranslationService.shared.providerOverride = nil }
+        TriggerController.shared.presentRead(text: "Hello", element: nil, range: nil)
+        XCTAssertTrue(PopupController.shared.isVisible)
+        XCTAssertFalse(PopupController.shared.closesOnOutsideClick)
+        XCTAssertFalse(PopupController.shared.isKey)
+        let first = try XCTUnwrap(PopupController.shared.currentModel)
+        XCTAssertTrue(first.isTranslating)
+
+        TriggerController.shared.presentRead(text: "Another one", element: nil, range: nil)
+        XCTAssertFalse(PopupController.shared.currentModel === first, "a new translation takes the place of the old one")
+
+        TriggerController.shared.presentCaptureFailure("Nothing was selected")
+        XCTAssertTrue(PopupController.shared.closesOnOutsideClick)
+    }
+
+    func testThePanelStaysInOtherAppsAndSpaces() throws {
+        _ = show()
+        let panel = try XCTUnwrap(NSApp.windows.lazy.compactMap { $0 as? NSPanel }.first { $0.isVisible && $0.level == .floating })
+        XCTAssertFalse(panel.hidesOnDeactivate)
+        XCTAssertTrue(panel.collectionBehavior.contains(.canJoinAllSpaces))
+        XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
+        XCTAssertTrue(PopupController.shared.isVisible)
     }
 
     func testShowingThePopupDoesNotTakeFocus() {
