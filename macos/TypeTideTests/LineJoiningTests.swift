@@ -386,3 +386,108 @@ final class HyphenationTests: XCTestCase {
         }
     }
 }
+
+/// A two-column paper as Chromium copies it: it joins hyphenated lines itself, so some are two or three columns long.
+/// `paper-brave.txt` was copied in Brave from a PDF made for these tests.
+final class TwoColumnPaperTests: XCTestCase {
+    private func read(_ text: String) -> String { PreparedText(text: text).identity }
+    private func assertKept(_ text: String, line: UInt = #line) { XCTAssertEqual(read(text), text, line: line) }
+
+    func testPaperCopiedFromBrave() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "paper-brave", withExtension: "txt"))
+        let lines = read(try String(contentsOf: url, encoding: .utf8)).components(separatedBy: "\n")
+        XCTAssertEqual(lines.count, 11, lines.joined(separator: "\n"))
+        XCTAssertEqual(lines[0], "1 Introduction")
+        XCTAssertTrue(lines[1].hasPrefix("Large gardens have become a common sight in coastal towns, and recent observations suggest that their watering"))
+        XCTAssertTrue(lines[1].hasSuffix("combining temperature measurements with information that volunteers collected."))
+        XCTAssertEqual(lines[2], """
+            Our procedure relies on models known as Leafy Layout Maps (LLMs), which describe the arrangement of branches and the \
+            characteristics of the surrounding soil. Similar arrangements were investigated by several authors (Marlowe and Quint, \
+            2011; Oduya et al., 2014; Lindqvist and Harrow, 2016; Benedetti, 2019; Tamsin and Overbeck, 2021), although none of them \
+            considered the influence of Harbor City weather.
+            """)
+        XCTAssertEqual(lines[4], "2 Method")
+        XCTAssertEqual(lines.suffix(3), ["Contributions of this report", "We describe a procedure that volunteers can follow.",
+                                         "We publish measurements for eleven coastal towns."])
+    }
+
+    func testAnAbbreviationInBracketsStartsTheNextLine() {
+        XCTAssertEqual(read("""
+            The reading group used a set of Leafy Layout Maps
+            (LLMs) to plan the garden, and every member agreed that the arrangement was easier to understand than before when
+            Harbor City printed its own maps on thin paper
+            and nobody could read them.
+            """), """
+            The reading group used a set of Leafy Layout Maps (LLMs) to plan the garden, and every member agreed that the \
+            arrangement was easier to understand than before when Harbor City printed its own maps on thin paper \
+            and nobody could read them.
+            """)
+    }
+
+    func testACitationBrokenAfterASemicolon() {
+        XCTAssertEqual(read("""
+            Gardens near the sea were studied by many people
+            before us (Marlowe and Quint, 2011; Oduya, 2014;
+            Lindqvist and Harrow, 2016; Benedetti et al.
+            2019; Tamsin, 2021), and most of them agree that
+            the wind matters more than the rain does.
+            The next part describes our own garden.
+            """), """
+            Gardens near the sea were studied by many people before us (Marlowe and Quint, 2011; Oduya, 2014; \
+            Lindqvist and Harrow, 2016; Benedetti et al. 2019; Tamsin, 2021), and most of them agree that \
+            the wind matters more than the rain does.
+            The next part describes our own garden.
+            """)
+    }
+
+    func testAListWithoutBulletsAndOneWrappedItem() {
+        // The older rule joins the wrapped item; the new one must not go on to join the others.
+        XCTAssertEqual(read("""
+            Bring a pair of gloves that are thick enough for thorns
+            Leave the gate open for the people who come after you
+            Write the name of the street on every sheet before you
+            hand it in
+            Ask the office for a map of the northern districts now
+            Return the pencils and the boards when you are finished
+            """), """
+            Bring a pair of gloves that are thick enough for thorns
+            Leave the gate open for the people who come after you
+            Write the name of the street on every sheet before you hand it in
+            Ask the office for a map of the northern districts now
+            Return the pencils and the boards when you are finished
+            """)
+    }
+
+    func testChatWithOneVeryLongMessage() {
+        assertKept("""
+            Good morning everyone
+            I walked past the harbor this morning and the big tree next to the bakery has lost a branch, so please take the other street if you come by bike because the path is blocked
+            Thanks for telling us
+            On my way
+            """)
+    }
+
+    func testParagraphsAndHeadingsBetweenLongLines() {
+        XCTAssertEqual(read("""
+            Results
+            The first garden needed less water than we had
+            expected, although the summer was dry and the soil in the northern part of the town is known to be poor and full of stones.
+            The second garden was larger, and it stood closer
+            to the sea than the first one.
+            Discussion
+            Both gardens did well.
+            """), """
+            Results
+            The first garden needed less water than we had expected, although the summer was dry and the soil \
+            in the northern part of the town is known to be poor and full of stones.
+            The second garden was larger, and it stood closer to the sea than the first one.
+            Discussion
+            Both gardens did well.
+            """)
+    }
+
+    func testASoftHyphenBeforeACapitalIsARealOne() {
+        XCTAssertEqual(read("The committee signed the Harbor\u{AD}\nAlder treaty."), "The committee signed the Harbor-Alder treaty.")
+        XCTAssertEqual(read("The committee signed nine coun\u{AD}\ntries up."), "The committee signed nine countries up.")
+    }
+}

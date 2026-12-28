@@ -168,11 +168,15 @@ nonisolated struct PreparedText: Sendable {
             if result.last?.text.last == Hyphenation.softHyphen {
                 // Only ever visible where a line broke.
                 result[result.count - 1].text.removeLast()
-                if line.blankLinesBefore == 0, !line.hasMarker { result[result.count - 1].text += line.text; continue }
+                if line.blankLinesBefore == 0, !line.hasMarker {
+                    // Words aren't broken before a capital: "Harbor-" + "Alder" has a hyphen of its own.
+                    result[result.count - 1].text += (line.text.first?.isUppercase == true ? "-" : "") + line.text
+                    continue
+                }
             }
             if let last = result.last, line.blankLinesBefore == 0, !line.hasMarker, let end = last.text.last,
                (last.text.count >= 40 && (end.isLetter || end == "," || end == "-") && line.text.first?.isLowercase == true)
-                || wrapping.continues(after: index - 1) {
+                || wrapping.continues(after: index - 1, joined: last.text) {
                 result[result.count - 1].text = end == "-" ? hyphenation.join(last.text, line.text) : last.text + " " + line.text
             } else {
                 result.append(line)

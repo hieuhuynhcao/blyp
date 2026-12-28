@@ -17,26 +17,49 @@ nonisolated struct LineWrapping {
         while start < lines.count {
             let end = lines.indices.dropFirst(start + 1).first { lines[$0].blankLinesBefore > 0 } ?? lines.count
             let block = start..<end
-            let width = block.filter { !isSingleWord($0) }.map { originals[$0].count }.max() ?? 0
+            let width = Self.width(of: block.filter { !isSingleWord($0) }.map { originals[$0].count })
             if width >= 40, !hasFixedLines(block) {
                 for index in block { widths[index] = Double(width) }
-                let isWrapped = block.dropLast().contains {
-                    runsOn($0) && lines[$0 + 1].text.first?.isLowercase == true && !startsItsOwnLine($0 + 1)
-                }
-                if !isWrapped { for index in block { widths[index] = nil } }
+                // In prose many lines go on with a lowercase word; in a list without bullets hardly any do.
+                let next = block.dropLast().filter { isFull($0) && !endsSentence($0) && !startsItsOwnLine($0 + 1) }
+                    .compactMap { lines[$0 + 1].text.first }.filter(\.isLetter)
+                let lowercase = next.filter(\.isLowercase).count
+                if lowercase == 0 || Double(lowercase) < Double(next.count) * 0.4 { for index in block { widths[index] = nil } }
             }
             start = end
         }
     }
 
-    /// Whether the line at `index` goes on in the one after it.
-    func continues(after index: Int) -> Bool { runsOn(index) && !startsItsOwnLine(index + 1) }
+    /// The most common line length. Some PDF viewers join hyphenated lines themselves, so the longest line can be
+    /// several columns wide.
+    private static func width(of lengths: [Int]) -> Int {
+        var best = (width: 0, count: 1)
+        for length in Set(lengths).sorted() where length >= 40 {
+            let count = lengths.count { $0 <= length && Double($0) >= Double(length) * 0.8 }
+            if count > best.count { best = (length, count) }
+        }
+        return best.width > 0 ? best.width : lengths.max() ?? 0
+    }
 
-    /// Reaches the page's edge and doesn't end a sentence.
-    private func runsOn(_ index: Int) -> Bool {
-        guard let width = widths[index], !isSingleWord(index), Double(originals[index].count) >= width * 0.8 else { return false }
+    /// Whether the line at `index` goes on in the one after it. `joined` is that line with the ones already joined to it:
+    /// inside an open bracket, as in a list of citations, a period or semicolon doesn't end the sentence.
+    func continues(after index: Int, joined: String) -> Bool {
+        isFull(index) && (!endsSentence(index) || Self.hasOpenBracket(joined)) && !startsItsOwnLine(index + 1)
+    }
+
+    private static func hasOpenBracket(_ text: String) -> Bool {
+        text.reduce(0) { $1 == "(" ? $0 + 1 : $1 == ")" ? max($0 - 1, 0) : $0 } > 0
+    }
+
+    /// Reaches the page's edge.
+    private func isFull(_ index: Int) -> Bool {
+        guard let width = widths[index], !isSingleWord(index) else { return false }
+        return Double(originals[index].count) >= width * 0.8
+    }
+
+    private func endsSentence(_ index: Int) -> Bool {
         let end = originals[index].reversed().first { !")]}\"'”’»」』）】".contains($0) }
-        return end.map { !".!?:;…。！？：".contains($0) } ?? false
+        return end.map { ".!?:;…。！？：".contains($0) } ?? true
     }
 
     /// One long word or URL says nothing about the width of the page.

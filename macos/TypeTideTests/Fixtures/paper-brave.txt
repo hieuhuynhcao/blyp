@@ -1,0 +1,35 @@
+1 Introduction
+Large gardens have become a common sight in
+coastal towns, and recent observations suggest that
+their watering schedules depend on far more than
+rainfall. We introduce a straightforward procedure
+for estimating how much water a neighborhood requires, combining temperature measurements with
+information that volunteers collected.
+Our procedure relies on models known as Leafy
+Layout Maps (LLMs), which describe the arrangement of branches and the characteristics of the surrounding soil. Similar arrangements were investigated by several authors (Marlowe and Quint,
+2011; Oduya et al., 2014; Lindqvist and Harrow,
+2016; Benedetti, 2019; Tamsin and Overbeck,
+2021), although none of them considered the influence of Harbor City weather.
+In contrast, the representation described here is deliberately uncomplicated. Every observation is
+transformed into a comparable number, and the resulting distribution is summarized for each administrative district. Unfortunately, measurements
+from the northern districts were interrupted during
+the unusually turbulent winter.
+2 Method
+In contrast, the representation described here is deliberately uncomplicated. Every observation is
+transformed into a comparable number, and the resulting distribution is summarized for each administrative district. Unfortunately, measurements
+from the northern districts were interrupted during
+the unusually turbulent winter.
+Our procedure relies on models known as Leafy
+Layout Maps (LLMs), which describe the arrangement of branches and the characteristics of the surrounding soil. Similar arrangements were investigated by several authors (Marlowe and Quint,
+2011; Oduya et al., 2014; Lindqvist and Harrow,
+2016; Benedetti, 2019; Tamsin and Overbeck,
+2021), although none of them considered the influence of Harbor City weather.
+Large gardens have become a common sight in
+coastal towns, and recent observations suggest that
+their watering schedules depend on far more than
+rainfall. We introduce a straightforward procedure
+for estimating how much water a neighborhood requires, combining temperature measurements with
+information that volunteers collected.
+Contributions of this report
+We describe a procedure that volunteers can follow.
+We publish measurements for eleven coastal towns.
