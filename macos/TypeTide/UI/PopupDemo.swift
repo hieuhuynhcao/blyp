@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `--demo short|long|loading|error|warning|apple|rich|rich-stream|icon|prompts|llms --backdrop white|black|colors [--dark]`
+/// Development only: `--demo short|long|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|icon|prompts|llms --backdrop white|black|colors [--dark]`
 /// shows the real popup over its own backdrop window, for screenshots.
 @MainActor
 enum PopupDemo {
@@ -61,7 +61,8 @@ enum PopupDemo {
 
     private static func present(_ state: String, anchor: NSRect, from icon: NSRect?) {
         let model = PopupController.shared.show(
-            original: "Which storage mode should you use for Date and Product?", target: .vietnamese,
+            original: state.hasPrefix("symbols") ? "Let QN be the number of queries and x2 the square of x."
+                : "Which storage mode should you use for Date and Product?", target: .vietnamese,
             anchor: anchor, onReplace: {}, dismissOnInteraction: false,
             expandingFrom: icon)
         model.onRetry = {}
@@ -107,6 +108,15 @@ enum PopupDemo {
                     model.finishTranslation()
                 }
             }
+        case "symbols":
+            model.appendTranslation("Gọi $Q_N$ là số truy vấn và $x^2$ là bình phương của $x$. Khi đó $Q_{SQL} \\leq Q_N$, "
+                + "còn $x_i^2 \\rightarrow \\alpha$ với mọi $i$. Dòng này không có ký hiệu nào để so khoảng cách giữa các dòng. Giá vẫn là $5 và $10.")
+            model.finishTranslation()
+        case "symbols-rich":
+            model.isMarkdown = true
+            model.appendTranslation("## Số truy vấn $Q_N$\n\n- Gọi **$Q_N$** là số truy vấn\n- và *$x^2$* là bình phương của $x$\n\n"
+                + "| Ký hiệu | Nghĩa |\n| --- | --- |\n| $Q_{SQL}$ | Số truy vấn SQL |\n| `$Q_N$` | Code giữ nguyên |")
+            model.finishTranslation()
         case "error": model.failTranslation("Can't reach Ollama. Start Ollama and verify 127.0.0.1:11434.")
         default: break
         }
