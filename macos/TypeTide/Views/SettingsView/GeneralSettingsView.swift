@@ -20,9 +20,7 @@ struct GeneralSettingsView: View {
         case .checking: tr("Checking…")
         case .failed: tr("Can't check for new versions. Try again later.")
         case .idle, .upToDate:
-            if let version = updates.newVersion { tr("Blyp %@ is available", version) }
-            else if updates.status == .upToDate { tr("Blyp is up to date.") }
-            else { nil }
+            updates.status == .upToDate && updates.newVersion == nil ? tr("Blyp is up to date.") : nil
         }
     }
 
@@ -110,10 +108,8 @@ struct GeneralSettingsView: View {
                     Spacer()
                     Button(tr("Check Now")) { Task { await updates.checkNow() } }
                         .disabled(updates.status == .checking)
-                    if updates.newVersion != nil {
-                        Button(tr("Update")) { updates.openDownloadPage() }.buttonStyle(.borderedProminent)
-                    }
                 }
+                if let version = updates.newVersion { UpdateStatusView(version: version) }
             } header: {
                 SettingsSectionHeader(symbol: "arrow.down.circle.fill", color: .blue, title: tr("Updates"))
             }

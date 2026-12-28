@@ -64,7 +64,7 @@ CI (`.github/workflows/ci.yml`) runs the tests, the analyzer and an unsigned Rel
 - The version lives in `project.pbxproj` only.
 - Releases are signed with the self-signed "Blyp Release" certificate, pinned in `scripts/release-certificate.sha1`; `release.sh` stops on anything else. Its private key lives only in the owner's keychain and `.p12` backup: never ask for it, print it or commit it. Never upload a build signed with an Apple Development certificate: its signature contains the owner's email. See [docs/signing.md](docs/signing.md).
 - The certificate keeps the designated requirement stable, which Accessibility relies on. The Keychain doesn't: without an Apple team ID it asks again after each update.
-- `UpdateChecker` reads `releases/latest` of `hieuhuynhcao/blyp` at most once a day, never right at launch, and only shows a link.
+- `UpdateChecker` reads `releases/latest` of `hieuhuynhcao/blyp` at most once a day, never right at launch, and only reports it. `Updater` installs a version only after a click; `UpdatePackage` builds the address itself and pins the signature. Don't loosen either.
 
 ## Current Product Priorities
 

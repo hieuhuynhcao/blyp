@@ -2,7 +2,9 @@
 
 Bản phát hành được ký bằng chứng chỉ tự ký **Blyp Release**. Chứng chỉ này không thay thế Apple Developer: macOS vẫn chặn ở lần mở đầu. Nó giữ cho danh tính của app không đổi giữa các bản, để macOS có thể nhận ra bản cập nhật.
 
-Mất khoá riêng thì không tạo lại được đúng chứng chỉ này. Khi đó phải dùng chứng chỉ mới và mọi người dùng phải cấp lại quyền.
+Từ 1.0.3, Blyp tự cập nhật khi người dùng bấm **Cập nhật**. App chỉ nhận bản có chữ ký hợp lệ, đúng `com.hansel.blyp` và đúng chứng chỉ này. Dấu vân tay nằm trong `UpdatePackage.swift`, và test so nó với `scripts/release-certificate.sha1`. Đổi chứng chỉ thì các bản đã cài sẽ từ chối bản mới, và người dùng phải tải bằng tay.
+
+Mất khoá riêng thì không tạo lại được đúng chứng chỉ này. Khi đó phải dùng chứng chỉ mới, mọi người dùng phải tự tải bản mới và cấp lại quyền.
 
 ## Tạo chứng chỉ (một lần)
 
@@ -36,3 +38,9 @@ Chép `BlypRelease.p12` sang máy mới rồi chạy lại lệnh `security impo
 2. `scripts/release.sh X.Y.Z`: test, build, ký, tạo DMG. Script dừng nếu chữ ký không phải của chứng chỉ trên.
 3. Thử file DMG.
 4. `scripts/release.sh publish`.
+
+File trên trang Release phải tên `Blyp-X.Y.Z.dmg` với tag `vX.Y.Z`, vì app tự ghép địa chỉ tải từ số phiên bản.
+
+## Thử cập nhật trên máy
+
+Build bản cũ với `SWIFT_ACTIVE_COMPILATION_CONDITIONS=UPDATE_TEST` và ký như bản phát hành: bản này hỏi `http://127.0.0.1:8931` thay cho GitHub, 5 giây sau khi mở. Server cục bộ cần có `/latest` (`{"tag_name":"vX.Y.Z"}`) và `/releases/download/vX.Y.Z/Blyp-X.Y.Z.dmg`. `release.sh` dừng nếu địa chỉ thử lọt vào bản phát hành.

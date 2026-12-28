@@ -493,7 +493,7 @@ private struct PopupIconButtonStyle: ButtonStyle {
 }
 
 /// System bordered styles turn gray here because the panel is usually not the active window.
-private struct PopupCapsuleButtonStyle: ButtonStyle {
+struct PopupCapsuleButtonStyle: ButtonStyle {
     let isProminent: Bool
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled

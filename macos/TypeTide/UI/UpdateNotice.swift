@@ -52,8 +52,9 @@ private struct UpdateNoticeView: View {
                 .font(.headline)
             HStack {
                 Spacer()
-                Button(tr("Later"), action: onLater)
-                Button(tr("Update"), action: onUpdate).buttonStyle(.borderedProminent)
+                // macOS draws its own prominent button gray in a window without the focus.
+                Button(tr("Later"), action: onLater).buttonStyle(PopupCapsuleButtonStyle(isProminent: false))
+                Button(tr("Update"), action: onUpdate).buttonStyle(PopupCapsuleButtonStyle(isProminent: true))
             }
         }
         .padding(Theme.Spacing.large)

@@ -82,7 +82,9 @@ Mở Notes, gõ một câu tiếng Anh, bôi đen rồi nhấn **⌥D** (Option 
 
 ### Cập nhật
 
-Thoát Blyp, kéo bản mới vào Applications và chọn **Replace** (Thay thế). Cài đặt của bạn vẫn được giữ.
+Khi Blyp báo có bản mới, bấm **Cập nhật**. Blyp tải bản mới từ GitHub, kiểm tra chữ ký, thay bản cũ rồi tự mở lại. Blyp không bao giờ tự cài khi bạn chưa bấm.
+
+Từ bản 1.0.2 trở về trước, hoặc khi Blyp không tự cập nhật được: thoát Blyp, kéo bản mới vào Applications và chọn **Replace** (Thay thế). Cài đặt của bạn vẫn được giữ.
 
 - macOS có thể chặn lại: làm như mục 2.
 - macOS hỏi quyền đọc API key đã lưu: nhập mật khẩu máy và bấm **Always Allow** (Luôn cho phép).

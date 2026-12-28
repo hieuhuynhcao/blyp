@@ -176,7 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 #if BENCHMARK
         Benchmark.run()
 #elseif !DEBUG
-        UpdateChecker.shared.announce = { UpdateNotice.show(version: $0) { UpdateChecker.shared.openDownloadPage() } }
+        UpdateChecker.shared.announce = { [weak self] in UpdateNotice.show(version: $0) { self?.startUpdate() } }
         UpdateChecker.shared.start()
 #endif
     }
@@ -227,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let notice = NSMenuItem(title: tr("Blyp %@ is available", version), action: nil, keyEquivalent: "")
             notice.isEnabled = false
             statusMenu.addItem(notice)
-            let update = NSMenuItem(title: tr("Update"), action: #selector(openDownloadPage), keyEquivalent: "")
+            let update = NSMenuItem(title: tr("Update"), action: #selector(startUpdate), keyEquivalent: "")
             update.target = self
             update.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)
             statusMenu.addItem(update)
@@ -279,7 +279,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func openSettings() { SettingsOpener.open() }
-    @objc private func openDownloadPage() { UpdateChecker.shared.openDownloadPage() }
+    /// Settings shows the progress.
+    @objc private func startUpdate() {
+        guard let version = UpdateChecker.shared.newVersion else { return }
+        SettingsOpener.open()
+        Updater.shared.update(to: version)
+    }
     @objc private func openPermission() { SettingsOpener.openPermission() }
     @objc private func quitApp() { NSApp.terminate(nil) }
 

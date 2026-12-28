@@ -76,6 +76,7 @@ codesign --force --options runtime --timestamp=none --entitlements macos/TypeTid
 check_signature $APP
 [ "$(plutil -extract CFBundleShortVersionString raw $APP/Contents/Info.plist)" = "$VERSION" ]
 macos/scripts/check-runtime-compatibility.sh $APP
+! grep -q "127.0.0.1:8931" $APP/Contents/MacOS/Blyp || die "this is an update test build"
 ln -s /Applications $STAGE/dmg/Applications
 cp LICENSE $STAGE/dmg/LICENSE
 hdiutil create -quiet -volname "Blyp $VERSION" -srcfolder $STAGE/dmg -fs HFS+ -format UDZO $STAGE/Blyp.dmg

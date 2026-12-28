@@ -1,7 +1,8 @@
 import AppKit
 import Combine
 
-/// Asks GitHub for the latest version number at most once a day, and only tells the user: it never downloads or installs.
+/// Asks GitHub for the latest version number at most once a day, and only tells the user.
+/// `Updater` installs the version, and only after a click.
 @MainActor
 final class UpdateChecker: ObservableObject {
     static let shared = UpdateChecker()
@@ -17,7 +18,13 @@ final class UpdateChecker: ObservableObject {
 
     /// Fixed, so a changed answer from the server can't send the user elsewhere.
     static let downloadPage = URL(string: "https://github.com/hieuhuynhcao/blyp/releases/latest")!
+#if UPDATE_TEST   // Only for trying an update by hand (docs/signing.md); never set for a release.
+    private static let endpoint = URL(string: "http://127.0.0.1:8931/latest")!
+    private static let firstWait = Duration.seconds(5)
+#else
     private static let endpoint = URL(string: "https://api.github.com/repos/hieuhuynhcao/blyp/releases/latest")!
+    private static let firstWait = Duration.seconds(180)
+#endif
     private static let day: TimeInterval = 24 * 60 * 60
 
     @Published private(set) var newVersion: String?
@@ -47,7 +54,7 @@ final class UpdateChecker: ObservableObject {
     func start() {
         guard schedule == nil else { return }
         schedule = Task {
-            try? await Task.sleep(for: .seconds(180))
+            try? await Task.sleep(for: Self.firstWait)
             while !Task.isCancelled {
                 var wait = Self.day
                 if isAutomatic {
@@ -109,7 +116,7 @@ final class UpdateChecker: ObservableObject {
         return String(match.1)
     }
 
-    static func isNewer(_ version: String, than current: String) -> Bool {
+    nonisolated static func isNewer(_ version: String, than current: String) -> Bool {
         func parts(_ text: String) -> [Int] {
             let numbers = text.split(separator: ".").map { Int($0) ?? 0 }
             return numbers + Array(repeating: 0, count: max(0, 4 - numbers.count))
