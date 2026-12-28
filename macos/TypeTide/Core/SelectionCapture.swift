@@ -57,6 +57,7 @@ enum SelectionCapture {
     @MainActor
     static func readSelection(keepsFormatting: Bool = AppSettings.keepsFormatting) async -> Selection? {
         let element = focusedElement()
+        let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let role = element.flatMap { axString($0, kAXRoleAttribute) }
         guard element.flatMap({ axString($0, kAXSubroleAttribute) }) != kAXSecureTextFieldSubrole else {
             recordCapture(outcome: "failure", method: nil, characterCount: nil)
@@ -69,7 +70,7 @@ enum SelectionCapture {
         if canCopy, keepsFormatting || selected == nil,
            let copied = await copyViaPasteboard(keepsFormatting: keepsFormatting), !isBlank(copied.text) {
             recordCapture(outcome: "success", method: .clipboardFallback, characterCount: copied.text.count)
-            return Selection(text: copied.text, document: copied.document, element: element, range: range)
+            return Selection(text: copied.text, document: documentForReading(copied, from: app), element: element, range: range)
         }
         if let selected {
             recordCapture(outcome: "success", method: .accessibility, characterCount: selected.count)
@@ -77,6 +78,12 @@ enum SelectionCapture {
         }
         recordCapture(outcome: "failure", method: nil, characterCount: nil)
         return nil
+    }
+
+    /// Preview copies every line of a PDF as a paragraph. Its plain text can be joined into sentences again,
+    /// which is worth more than its bold words.
+    static func documentForReading(_ captured: CapturedText, from app: String?) -> RichDocument? {
+        app == "com.apple.Preview" ? nil : captured.document
     }
 
     /// True only when Accessibility is sure nothing is selected; then ⌘C could copy a whole line in a code editor.

@@ -4,6 +4,10 @@ import AppKit
 nonisolated struct Hyphenation {
     static let softHyphen: Character = "\u{AD}"
 
+    /// The dictionary accepts these as words, but at a line break they are parts of one.
+    private static let affixes: Set<String> = ["al", "com", "con", "de", "dis", "en", "ex", "im", "inter", "mis", "per", "pro", "sub", "trans", "un",
+                                               "dom", "er", "ers", "ing", "ings", "ment", "ments"]
+
     private let words: Set<String>
     private let isWord: (String) -> Bool
 
@@ -23,9 +27,11 @@ nonisolated struct Hyphenation {
         let whole = first + second
         if words.contains("\(first)-\(second)".lowercased()) { return kept }
         // "long" + "term": both halves are words, so the hyphen may well be real even though "longterm" exists.
-        guard words.contains(whole.lowercased()) || (isWord(whole) && !(isWord(first) && isWord(second))) else { return kept }
+        guard words.contains(whole.lowercased()) || (isWord(whole) && !(standsAlone(first) && standsAlone(second))) else { return kept }
         return line.dropLast() + next
     }
+
+    private func standsAlone(_ part: String) -> Bool { !Self.affixes.contains(part.lowercased()) && isWord(part) }
 
     /// The spelling dictionary of macOS; false for a language it doesn't have.
     @MainActor

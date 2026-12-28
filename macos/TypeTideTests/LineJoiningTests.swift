@@ -353,6 +353,14 @@ final class HyphenationTests: XCTestCase {
         XCTAssertEqual(result, "The agreement about the river was signed by nine countries in the spring.")
     }
 
+    /// The dictionary also has "ment", "ing" and "com", which are only parts of words here.
+    func testPrefixesAndSuffixesAreNotWordsOfTheirOwn() async throws {
+        for (first, second) in [("arrange", "ment"), ("measure", "ments"), ("train", "ing"), ("com", "pare"), ("inter", "national"), ("teach", "er")] {
+            let result = try await sent("The people of the harbor were talking about \(first)-\n\(second) all day long.")
+            XCTAssertEqual(result, "The people of the harbor were talking about \(first)\(second) all day long.")
+        }
+    }
+
     func testRealHyphensStay() async throws {
         for (first, second) in [("well-", "known"), ("long-", "term"), ("re-", "sign"), ("state-of-the-", "art"), ("two-", "thirds")] {
             let result = try await sent("The people of the harbor were talking about a \(first)\n\(second) plan for the trees.")
@@ -489,5 +497,52 @@ final class TwoColumnPaperTests: XCTestCase {
     func testASoftHyphenBeforeACapitalIsARealOne() {
         XCTAssertEqual(read("The committee signed the Harbor\u{AD}\nAlder treaty."), "The committee signed the Harbor-Alder treaty.")
         XCTAssertEqual(read("The committee signed nine coun\u{AD}\ntries up."), "The committee signed nine countries up.")
+    }
+}
+
+/// Preview copies every line of a PDF as a paragraph of its own. The fixtures were copied in Preview from PDFs made for these tests.
+@MainActor
+final class PreviewTests: XCTestCase {
+    private func copied(_ name: String) throws -> CapturedText {
+        let pasteboard = NSPasteboard(name: .init("PreviewTests.\(UUID())"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        for (type, ending) in [(NSPasteboard.PasteboardType.html, "html"), (.string, "txt")] {
+            let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ending))
+            pasteboard.setData(try Data(contentsOf: url), forType: type)
+        }
+        return try XCTUnwrap(CapturedText(pasteboard: pasteboard, keepsFormatting: true))
+    }
+
+    private func units(_ name: String) throws -> [String] {
+        let captured = try copied(name)
+        XCTAssertNotNil(captured.document, "the copy has formatting")
+        let document = SelectionCapture.documentForReading(captured, from: "com.apple.Preview")
+        return (document.map(PreparedText.init(document:)) ?? PreparedText(text: captured.text, isWord: { Hyphenation.isInDictionary($0, language: .english) })).units
+    }
+
+    func testOneColumnWithBoldHeadingsAndAList() throws {
+        XCTAssertEqual(try units("preview-one-column"), [
+            "How the city counts trees",
+            "The city counts its trees every year because the numbers decide how much water the gardeners need in the summer. The survey was paid for by a small grant from the Harbor City Department of Parks, which had asked for a complete investigation of every neighborhood since the storm.",
+            "Results",
+            "Volunteers walked down every street and wrote down each tree. No tree was counted twice, because every team had its own map and its own color. If a tree is damaged, please call the office at (555) 010-0199 and describe the place.",
+            "Water the young trees twice a week during the first summer, and ask the Harbor City office for a second hose when the street is long.",
+            "Report broken branches."
+        ])
+    }
+
+    func testTwoColumnPaperWithHyphenatedWords() throws {
+        let units = try units("paper-preview")
+        XCTAssertEqual(units.count, 11, units.joined(separator: "\n"))
+        XCTAssertTrue(units[2].contains("the arrangement of branches and the characteristics of the surrounding soil. Similar arrangements were investigated by"), units[2])
+        XCTAssertTrue(units[2].hasSuffix("although none of them considered the influence of Harbor City weather."), units[2])
+    }
+
+    func testOtherAppsKeepTheirFormatting() throws {
+        let captured = try copied("preview-one-column")
+        for app in ["com.brave.Browser", "com.apple.TextEdit", nil] {
+            XCTAssertEqual(SelectionCapture.documentForReading(captured, from: app), captured.document)
+        }
     }
 }
