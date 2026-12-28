@@ -363,6 +363,8 @@ nonisolated enum Vietnamese {
         "%@ + LLMs without a price": "%@ + LLM chưa có giá",
         "No price entered": "Chưa nhập giá",
         "Translating": "Đang dịch",
+        "Nothing was replaced: Blyp couldn’t return to %@. Open that app again and click Replace, or use Copy.":
+            "Chưa thay chữ: không quay lại được %@. Hãy mở lại app đó rồi bấm Thay chữ, hoặc dùng Sao chép.",
         "Nothing was replaced: the text field has changed, or this app doesn’t report it. Use Copy instead.":
             "Chưa thay chữ: nội dung ô đã đổi, hoặc app này không cho biết. Hãy dùng Sao chép.",
         "Nothing was replaced: the original text is no longer selected, or this app doesn’t report it. Select it again and click Replace, or use Copy.":

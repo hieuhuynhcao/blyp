@@ -8,7 +8,7 @@
 - Từ bị gạch nối ở cuối dòng được ghép lại ("coun-" và "tries" thành "countries"). Từ có gạch nối thật như "well-known" giữ nguyên.
 - ⌥R, Services và ô đang soạn luôn giữ nguyên từng dòng bạn viết.
 - Bảng dịch ở yên khi bạn bấm ra ngoài hoặc đổi app. Đóng bằng nút X, hoặc bấm vào bảng rồi nhấn Esc. Nút Ghim đã bỏ vì không còn cần.
-- **Thay chữ** kiểm tra lại đúng app, đúng ô và đoạn gốc còn được chọn trước khi dán. Nếu không khớp, Blyp giữ bảng mở và nói rõ, không dán bừa.
+- **Thay chữ** kiểm tra lại đúng app, đúng ô và đoạn gốc còn được chọn trước khi dán. Nếu không khớp, Blyp giữ bảng mở và nói rõ, không dán bừa. Nút này dùng được cả khi bạn đã chuyển sang app khác: Blyp tự quay lại đúng cửa sổ rồi mới dán.
 - **Tự cập nhật:** bấm **Cập nhật** khi có bản mới, Blyp tải từ GitHub, kiểm tra chữ ký, thay bản cũ rồi mở lại. Blyp không bao giờ tự cài khi bạn chưa bấm. Lần này vẫn cần cài bằng tay, từ bản sau mới dùng được.
 - Có bản mới, Blyp hiện một thông báo nhỏ đúng một lần cho mỗi phiên bản. Mục **Cập nhật** trong Cài đặt cho biết phiên bản đang dùng.
 - Bảng dịch không còn sót nửa dòng chữ gốc bên dưới bản dịch.

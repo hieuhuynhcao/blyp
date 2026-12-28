@@ -30,6 +30,7 @@ final class ReplaceSourceTests: XCTestCase {
     override func tearDown() async throws {
         AppLanguage.override = nil
         RewriteTarget.currentOverride = nil
+        RewriteTarget.bringToFrontOverride = nil
         ReplaceSource.currentTextOverride = nil
         TextReplacer.replacementOverride = nil
         TranslationService.shared.providerOverride = nil
@@ -157,6 +158,120 @@ final class ReplaceSourceTests: XCTestCase {
         try await assertRefused(model)
         current = "Chữ gốc"
         try await assertReplaced(model)
+    }
+
+    // MARK: The source app is behind another one
+
+    /// The source app gets its focus back `after` this long; nil: never.
+    private func moveAway(comesBackAfter delay: Duration?) -> () -> Int {
+        let source = focus
+        focus = .init(processID: otherApp, field: otherField)
+        var requests = 0
+        RewriteTarget.bringToFrontOverride = { [unowned self] in
+            requests += 1
+            guard let delay else { return }
+            Task { try? await Task.sleep(for: delay); self.focus = source }
+        }
+        return { requests }
+    }
+
+    func testASlowAppIsWaitedFor() async throws {
+        for delay in [50, 400, 1100] {
+            pasted = []
+            let model = try await openReading()
+            let requests = moveAway(comesBackAfter: .milliseconds(delay))
+            try await assertReplaced(model)
+            XCTAssertGreaterThan(requests(), 0)
+        }
+    }
+
+    func testAnotherWindowOfTheSameAppIsInFront() async throws {
+        let model = try await openReading(), source = focus
+        focus = .init(processID: app, field: otherField)
+        RewriteTarget.bringToFrontOverride = { [unowned self] in focus = source }
+        try await assertReplaced(model)
+    }
+
+    func testAnAppThatNeverComesBackIsNamed() async throws {
+        let model = try await openReading()
+        let name = try XCTUnwrap(NSRunningApplication(processIdentifier: app)?.localizedName)
+        let requests = moveAway(comesBackAfter: nil)
+        let start = ContinuousClock.now
+        try await assertRefused(model)
+        XCTAssertLessThan(start.duration(to: .now), .seconds(2.2))
+        XCTAssertGreaterThan(requests(), 0)
+        XCTAssertTrue(model.warning?.contains("couldn’t return to \(name)") == true, model.warning ?? "")
+        // The user goes back there and clicks again.
+        focus = .init(processID: app, field: field)
+        try await assertReplaced(model)
+    }
+
+    func testAnAppThatHasQuitIsNotOpenedAgain() async throws {
+        let ended = Process()
+        ended.executableURL = URL(filePath: "/usr/bin/true")
+        try ended.run()
+        ended.waitUntilExit()
+        focus = .init(processID: ended.processIdentifier, field: field)
+        let model = try await openReading()
+        let requests = moveAway(comesBackAfter: nil)
+        try await assertRefused(model)
+        XCTAssertEqual(requests(), 0)
+    }
+
+    func testTheUserGoesElsewhereWhileWaiting() async throws {
+        for arrivesFirst in [false, true] {
+            focus = .init(processID: app, field: field)
+            let model = try await openReading(), source = focus
+            _ = moveAway(comesBackAfter: nil)
+            RewriteTarget.bringToFrontOverride = { [unowned self] in
+                Task {
+                    try? await Task.sleep(for: .milliseconds(80))
+                    // Either straight to a third app, or back to the one before, just after the source app came up.
+                    if arrivesFirst {
+                        self.focus = .init(processID: self.app, field: self.otherField)
+                        try? await Task.sleep(for: .milliseconds(150))
+                        self.focus = .init(processID: self.otherApp, field: self.otherField)
+                    } else {
+                        self.focus = .init(processID: 3, field: self.otherField)
+                    }
+                    try? await Task.sleep(for: .milliseconds(500))
+                    self.focus = source   // too late: the user has moved on
+                }
+            }
+            try await assertRefused(model)
+            XCTAssertTrue(model.warning?.contains("couldn’t return to") == true, model.warning ?? "")
+            try await Task.sleep(for: .milliseconds(700))
+            XCTAssertEqual(pasted, [], "arrives first: \(arrivesFirst)")
+        }
+    }
+
+    func testTheUserLeavesRightAfterTheAppCameBack() async throws {
+        let model = try await openReading()
+        _ = moveAway(comesBackAfter: .milliseconds(50))
+        ReplaceSource.currentTextOverride = { [unowned self] in
+            focus = .init(processID: otherApp, field: otherField)
+            return current
+        }
+        try await assertRefused(model)
+        XCTAssertTrue(model.warning?.contains("couldn’t return to") == true, model.warning ?? "")
+    }
+
+    func testClickingTwiceWhileTheAppComesBack() async throws {
+        let model = try await openReading()
+        _ = moveAway(comesBackAfter: .milliseconds(500))
+        for _ in 0..<3 { model.onReplace?(); try await Task.sleep(for: .milliseconds(90)) }
+        try await Task.sleep(for: .milliseconds(1000))
+        XCTAssertEqual(pasted, ["Bản dịch"])
+        XCTAssertFalse(PopupController.shared.isVisible)
+    }
+
+    /// The right app, but the text was given up: the other message.
+    func testAnotherSelectionAfterComingBack() async throws {
+        let model = try await openReading()
+        _ = moveAway(comesBackAfter: .milliseconds(100))
+        current = "Something else"
+        try await assertRefused(model)
+        XCTAssertTrue(model.warning?.contains("no longer selected") == true, model.warning ?? "")
     }
 
     func testPopupOpenedDuringTheCheckIsNotTouched() async throws {

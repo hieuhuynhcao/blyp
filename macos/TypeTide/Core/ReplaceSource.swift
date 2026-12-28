@@ -9,6 +9,8 @@ struct ReplaceSource {
     /// The text as it was captured.
     let original: String
     let isWholeField: Bool
+    /// Kept from the start, because an app that has quit no longer tells.
+    let appName: String?
     /// The same text as Accessibility gives it; nil when the app doesn't, or gives something else.
     private let reported: String?
 
@@ -21,6 +23,7 @@ struct ReplaceSource {
         self.target = target
         self.original = original
         self.isWholeField = isWholeField
+        appName = target.app?.localizedName
         let text = Self.reportedText(in: target.field, isWholeField: isWholeField)
         func letters(_ text: String) -> String { text.filter { $0.isLetter || $0.isNumber } }
         reported = text.flatMap { letters($0) == letters(original) ? $0 : nil }
@@ -39,8 +42,7 @@ struct ReplaceSource {
         return copied?.text == original && hasFocus
     }
 
-    /// An app that doesn't report its fields can only be recognized as a whole; the text is still compared.
-    var hasFocus: Bool { target.field == nil ? target.isAppFocused : target.isFocused }
+    var hasFocus: Bool { target.hasFocus }
 
     private static func reportedText(in field: AXUIElement?, isWholeField: Bool) -> String? {
         field.flatMap { isWholeField ? SelectionCapture.axValue($0) : SelectionCapture.axSelectedText($0) }

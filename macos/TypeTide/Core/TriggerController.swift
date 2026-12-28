@@ -203,19 +203,17 @@ final class TriggerController {
 
     private func paste(_ model: TranslationPopupModel, over source: ReplaceSource) async {
         let popup = PopupController.shared, target = source.target
-        if let app = target.app, NSWorkspace.shared.frontmostApplication != app {
-            app.activate()
-            try? await Task.sleep(for: .milliseconds(200))
-        }
-        guard popup.currentModel === model else { return }   // a newer popup took its place
-        // Key focus returns to the source app a moment after the panel leaves the screen.
-        popup.setHidden(true)
-        try? await Task.sleep(for: .milliseconds(80))
-        if target.field != nil, !target.isFocused {
-            target.focusField()
+        // Only a popup the user clicked into holds the keyboard. Otherwise it stays, and catches a double click.
+        if popup.isKey {
+            popup.setHidden(true)
             try? await Task.sleep(for: .milliseconds(80))
         }
-        var isDone = await source.isUnchanged()
+        let isBack = await target.takeBackFocus {
+            if popup.isKey, popup.currentModel === model { popup.setHidden(true) }
+        }
+        guard popup.currentModel === model else { return }   // a newer popup took its place
+        var isDone = false
+        if isBack { isDone = await source.isUnchanged() }
         if isDone {
             isDone = await TextReplacer.replace(with: model.result, selectAll: source.isWholeField, hasFocus: { source.hasFocus })
         }
@@ -223,6 +221,10 @@ final class TriggerController {
         guard !isDone else { return popup.close() }
         popup.setHidden(false)
         model.warningOffersRetry = false
+        if !target.isAppFocused, let name = source.appName {
+            model.warning = tr("Nothing was replaced: Blyp couldn’t return to %@. Open that app again and click Replace, or use Copy.", name)
+            return
+        }
         model.warning = source.isWholeField
             ? tr("Nothing was replaced: the text field has changed, or this app doesn’t report it. Use Copy instead.")
             : tr("Nothing was replaced: the original text is no longer selected, or this app doesn’t report it. Select it again and click Replace, or use Copy.")
