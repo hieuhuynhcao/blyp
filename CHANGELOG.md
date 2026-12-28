@@ -2,10 +2,10 @@
 
 ## 1.0.4
 
-- Ký hiệu toán đơn giản hiện đúng dạng: khi LLM tự viết "QN" thành `$Q_N$`, bảng dịch hiện Q với chữ N nhỏ ở dưới thay vì mã LaTeX. Áp dụng cho chỉ số trên, chỉ số dưới, chữ Hy Lạp và các dấu như ≤, ×, →.
+- Ký hiệu toán đơn giản hiện đúng dạng: "QN" copy từ PDF hiện thành Q với chữ N nhỏ ở dưới, "x2" thành x với số 2 nhỏ ở trên. Chỉ áp dụng khi dịch bằng LLM và đọc chữ không sửa được. LLM đoán chỗ nào bị mất chỉ số nên đôi khi bỏ sót hoặc đoán nhầm. Hiển thị được chỉ số trên, chỉ số dưới, chữ Hy Lạp và các dấu như ≤, ×, →.
 - Sao chép vào Word hay Google Docs giữ chỉ số. Dán vào chỗ chỉ nhận chữ thuần thì dùng đúng dạng trong bản gốc ("QN"), hoặc "Q_N" nếu bản gốc không có.
 - **Thay chữ**, ⌥R và Services không còn dán kèm dấu `$` do LLM tự thêm quanh các ký hiệu này.
-- Blyp dặn LLM giữ nguyên ký hiệu và tên biến như bản gốc.
+- Với ⌥R, Services và ô đang soạn, Blyp dặn LLM giữ nguyên ký hiệu và tên biến như bản gốc.
 - Công thức phức tạp như phân số, và bản gốc vốn viết bằng LaTeX, vẫn giữ nguyên. Giá tiền, `$PATH`, code và địa chỉ web không bị đụng tới.
 
 ## 1.0.3
