@@ -18,4 +18,12 @@ final class TranslationPromptTests: XCTestCase {
         XCTAssertTrue(polished.contains("Improve clarity and flow"))
         XCTAssertTrue(polished.contains(">\nhello\n</source-"))
     }
+
+    func testSymbolsStayAsWritten() {
+        for prompt in [TranslationPrompt.system(target: .vietnamese, source: .english),
+                       TranslationPrompt.plain("QN", target: .vietnamese, source: .english)] {
+            XCTAssertTrue(prompt.contains("Never add LaTeX"))
+            XCTAssertTrue(prompt.contains("If the text already contains LaTeX, copy it character for character"))
+        }
+    }
 }
