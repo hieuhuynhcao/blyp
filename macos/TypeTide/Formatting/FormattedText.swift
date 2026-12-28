@@ -4,14 +4,24 @@ import AppKit
 struct FormattedText {
     let string: String
     var isMarkdown = false
+    /// What an LLM translated: formulas it added are shown as symbols. Nil leaves "$…$" alone.
+    var source: SymbolSource?
+    /// More text is coming, so an unfinished formula at the end is left out.
+    var isPartial = false
+
+    /// The text that can be shown now, still in LaTeX.
+    var visible: String {
+        guard isPartial, let source else { return string }
+        return SymbolScanner.settled(string, source: source)
+    }
 
     /// Nil for plain text. The text came from a model, so links are checked again.
     var document: RichDocument? {
         guard isMarkdown else { return nil }
         func safe(_ spans: [RichDocument.Span]) -> [RichDocument.Span] {
-            spans.map { var span = $0; span.link = RichDocument.safeLink(span.link); return span }
+            spans.flatMap { var span = $0; span.link = RichDocument.safeLink(span.link); return reading(span) }
         }
-        var document = Markdown.document(string)
+        var document = Markdown.document(visible)
         for index in document.blocks.indices {
             document.blocks[index].spans = safe(document.blocks[index].spans)
             if case .table(let rows) = document.blocks[index].kind { document.blocks[index].kind = .table(rows.map { $0.map(safe) }) }
@@ -19,7 +29,35 @@ struct FormattedText {
         return document
     }
 
-    var plain: String { document?.plainText ?? string }
+    /// Plain text with formulas as one paragraph; nil for Markdown, or when there is no formula.
+    var formulaSpans: [RichDocument.Span]? {
+        guard !isMarkdown else { return nil }
+        let spans = reading(.init(text: visible))
+        return spans.contains { $0.symbol != nil } ? spans : nil
+    }
+
+    /// The span with its formulas as spans of their own.
+    private func reading(_ span: RichDocument.Span) -> [RichDocument.Span] {
+        guard let source, !span.code else { return [span] }
+        return SymbolScanner.scan(span.text, source: source).map { piece in
+            var span = span
+            switch piece {
+            case .text(let text): span.text = text
+            case .formula(let formula): (span.text, span.symbol) = (formula.plain, formula)
+            }
+            return span
+        }
+    }
+
+    var plain: String { document?.plainText ?? formulaSpans?.map(\.text).joined() ?? visible }
+
+    /// What the popup shows.
+    func attributed(fontSize: Double, color: NSColor?) -> NSAttributedString {
+        if let document { return DocumentRenderer.render(document, fontSize: fontSize, color: color).text }
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 2
+        return DocumentRenderer.text(formulaSpans ?? [.init(text: visible)], size: fontSize, color: color, style: style, lineBreak: "\n")
+    }
 
     /// HTML, RTF and plain text together, so the target app picks the best one it knows.
     func write(to pasteboard: NSPasteboard, plainOnly: Bool = false) {

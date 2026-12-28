@@ -18,7 +18,7 @@ final class TranslationPopupModel: ObservableObject {
         case failed
     }
 
-    @Published var original: String
+    let original: String
     @Published var translation: String = ""
     /// `translation` is Markdown because the source had formatting.
     @Published var isMarkdown = false
@@ -50,7 +50,10 @@ final class TranslationPopupModel: ObservableObject {
     /// From the click on Replace until the popup closes or comes back.
     var isReplacing = false
 
-    var result: FormattedText { .init(string: translation, isMarkdown: isMarkdown) }
+    private lazy var symbolSource = SymbolSource(original)
+    var result: FormattedText {
+        .init(string: translation, isMarkdown: isMarkdown, source: usesPrompt ? symbolSource : nil, isPartial: isTranslating)
+    }
     var isTranslating: Bool { phase == .waiting || phase == .flowing }
 
     init(original: String, target: Language) {

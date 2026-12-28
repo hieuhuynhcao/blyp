@@ -1,5 +1,18 @@
 import AppKit
 
+extension NSAttributedString.Key {
+    static let formula = NSAttributedString.Key("com.hansel.blyp.formula")
+}
+
+/// Marks the characters of one formula. Two formulas side by side have two marks.
+final class FormulaMark: NSObject {
+    let plain: String
+    /// Of the text around it.
+    let font: NSFont
+
+    init(plain: String, font: NSFont) { (self.plain, self.font) = (plain, font) }
+}
+
 /// Blocks as attributed text, for the popup and for RTF.
 enum DocumentRenderer {
     /// `lastBlock` is where the last block starts: while streaming, only text from there on can still change.
@@ -9,7 +22,12 @@ enum DocumentRenderer {
         for (index, block) in document.blocks.enumerated() {
             // A table ends its own last cell with a newline.
             if index > 0, !out.string.hasSuffix("\n") {
-                out.append(NSAttributedString(string: "\n", attributes: out.attributes(at: out.length - 1, effectiveRange: nil)))
+                var attributes = out.attributes(at: out.length - 1, effectiveRange: nil)
+                if let formula = attributes.removeValue(forKey: .formula) as? FormulaMark {
+                    attributes[.font] = formula.font
+                    attributes[.baselineOffset] = nil
+                }
+                out.append(NSAttributedString(string: "\n", attributes: attributes))
             }
             lastBlock = out.length
             let endsList = index + 1 == document.blocks.count || !document.blocks[index + 1].isItem
@@ -84,8 +102,12 @@ enum DocumentRenderer {
         return attributes
     }
 
-    private static func text(_ spans: [RichDocument.Span], size: Double, color: NSColor?,
-                             style: NSParagraphStyle, isBold: Bool = false) -> NSAttributedString {
+    /// Subscripts and superscripts, as parts of the text size. Measured from 12 to 22 pt: a larger font
+    /// or shift moves the lines apart, up to 3 pt each.
+    private static let scriptScale = 0.65, superscriptShift = 0.3, subscriptShift = -0.1
+
+    static func text(_ spans: [RichDocument.Span], size: Double, color: NSColor?,
+                     style: NSParagraphStyle, isBold: Bool = false, lineBreak: String = "\u{2028}") -> NSAttributedString {
         let out = NSMutableAttributedString()
         for span in spans {
             var attributes = attributes(size: size, color: color, style: style)
@@ -94,8 +116,20 @@ enum DocumentRenderer {
             if span.italic { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
             attributes[.font] = font
             if let link = span.link, let url = URL(string: link) { attributes[.link] = url }
+            if let symbol = span.symbol {
+                attributes[.formula] = FormulaMark(plain: symbol.plain, font: font)
+                for run in symbol.runs {
+                    var attributes = attributes
+                    if run.script != 0 {
+                        attributes[.font] = NSFont(descriptor: font.fontDescriptor, size: size * scriptScale) ?? font
+                        attributes[.baselineOffset] = size * (run.script > 0 ? superscriptShift : subscriptShift)
+                    }
+                    out.append(NSAttributedString(string: run.text, attributes: attributes))
+                }
+                continue
+            }
             // A line break inside a block isn't a new paragraph; "\r" marks the end of a table cell.
-            let string = span.text.replacingOccurrences(of: "\n", with: "\u{2028}").replacingOccurrences(of: "\r", with: "\n")
+            let string = span.text.replacingOccurrences(of: "\n", with: lineBreak).replacingOccurrences(of: "\r", with: "\n")
             out.append(NSAttributedString(string: string, attributes: attributes))
         }
         return out

@@ -8,9 +8,12 @@ nonisolated struct RichDocument: Equatable, Sendable {
         var italic = false
         var code = false
         var link: String?
+        /// Set for a formula; `text` is then its plain form.
+        var symbol: SymbolFormula?
 
         func hasSameStyle(as other: Span) -> Bool {
             bold == other.bold && italic == other.italic && code == other.code && link == other.link
+                && symbol == nil && other.symbol == nil
         }
     }
 

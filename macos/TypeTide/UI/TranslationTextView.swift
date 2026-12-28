@@ -12,6 +12,7 @@ struct TranslationTextView: NSViewRepresentable {
     final class Coordinator {
         var text = ""
         var isMarkdown = false
+        var hasFormulas = false
         /// Where the last Markdown block starts; earlier blocks don't change while text is appended.
         var lastBlock = 0
         var fontSize = 0.0
@@ -61,9 +62,9 @@ struct TranslationTextView: NSViewRepresentable {
         let inset = Theme.Popup.textInset
         let size = NSSize(width: width - inset.width * 2, height: .greatestFiniteMagnitude)
         let height: CGFloat
-        if let document = text.document {
+        if text.isMarkdown || text.formulaSpans != nil {
             // Tables are only measured correctly by a layout manager.
-            let storage = NSTextStorage(attributedString: DocumentRenderer.render(document, fontSize: fontSize, color: nil).text)
+            let storage = NSTextStorage(attributedString: text.attributed(fontSize: fontSize, color: nil))
             let layout = NSLayoutManager(), container = NSTextContainer(size: size)
             container.lineFragmentPadding = 0
             layout.addTextContainer(container)
@@ -71,7 +72,7 @@ struct TranslationTextView: NSViewRepresentable {
             layout.ensureLayout(for: container)
             height = layout.usedRect(for: container).height
         } else {
-            height = NSAttributedString(string: text.string, attributes: attributes(fontSize: fontSize, color: .black))
+            height = NSAttributedString(string: text.visible, attributes: attributes(fontSize: fontSize, color: .black))
                 .boundingRect(with: size, options: [.usesLineFragmentOrigin, .usesFontLeading]).height
         }
         return ceil(height) + inset.height * 2 + 2
@@ -102,27 +103,37 @@ struct TranslationTextView: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let textView = scroll.documentView as? TextView, let storage = textView.textStorage else { return }
         let old = context.coordinator
+        let visible = text.visible, hasFormulas = text.formulaSpans != nil
         let attributes = Self.attributes(fontSize: fontSize, color: color)
-        let extendsOld = !old.text.isEmpty && text.string.hasPrefix(old.text)
+        let extendsOld = !old.text.isEmpty && visible.hasPrefix(old.text)
             && text.isMarkdown == old.isMarkdown && color == old.color
         textView.copiesFormatting = text.isMarkdown
 
         if let document = text.document {
-            guard text.string != old.text || !extendsOld || fontSize != old.fontSize else { return }
+            guard visible != old.text || !extendsOld || fontSize != old.fontSize else { return }
             let new = DocumentRenderer.render(document, fontSize: fontSize, color: color)
             let start = extendsOld && fontSize == old.fontSize ? min(old.lastBlock, storage.length, new.text.length) : 0
             storage.replaceCharacters(in: NSRange(location: start, length: storage.length - start),
                                       with: new.text.attributedSubstring(from: NSRange(location: start, length: new.text.length - start)))
             old.lastBlock = new.lastBlock
             didReplaceText()
+        } else if extendsOld, hasFormulas || old.hasFormulas {
+            let new = text.attributed(fontSize: fontSize, color: color)
+            let start = fontSize == old.fontSize ? (storage.string.commonPrefix(with: new.string, options: .literal) as NSString).length : 0
+            if start < max(storage.length, new.length) {
+                let isAppending = start == storage.length
+                storage.replaceCharacters(in: NSRange(location: start, length: storage.length - start),
+                                          with: new.attributedSubstring(from: NSRange(location: start, length: new.length - start)))
+                if !isAppending { didReplaceText() }
+            }
         } else if extendsOld {
-            let added = String(text.string.dropFirst(old.text.count))
+            let added = String(visible.dropFirst(old.text.count))
             if !added.isEmpty { storage.append(NSAttributedString(string: added, attributes: attributes)) }
             if fontSize != old.fontSize {
                 storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
             }
         } else {
-            storage.setAttributedString(NSAttributedString(string: text.string, attributes: attributes))
+            storage.setAttributedString(text.attributed(fontSize: fontSize, color: color))
             didReplaceText()
         }
 
@@ -135,7 +146,8 @@ struct TranslationTextView: NSViewRepresentable {
                 scroll.contentView.scroll(to: .zero)
             }
         }
-        old.text = text.string
+        old.text = visible
+        old.hasFormulas = hasFormulas
         old.isMarkdown = text.isMarkdown
         old.fontSize = fontSize
         old.color = color

@@ -128,3 +128,163 @@ final class SymbolRecognitionTests: XCTestCase {
         XCTAssertEqual(read("Gọi $Q_"), "Gọi $Q_")
     }
 }
+
+@MainActor
+final class SymbolDisplayTests: XCTestCase {
+    private let source = SymbolSource("Let QN and x2 be numbers")
+
+    private func shown(_ string: String, isMarkdown: Bool = false, fontSize: Double = 14) -> NSAttributedString {
+        FormattedText(string: string, isMarkdown: isMarkdown, source: source).attributed(fontSize: fontSize, color: .labelColor)
+    }
+
+    func testFormulasInPlainTextAndMarkdown() throws {
+        let plain = FormattedText(string: "Gọi $Q_N$ và `$Q_N$`", source: source)
+        XCTAssertEqual(plain.plain, "Gọi QN và `$Q_N$`")
+        let rich = FormattedText(string: "- **Gọi $Q_N$** và `$Q_N$`\n\n| $x^2$ |\n| --- |", isMarkdown: true, source: source)
+        let document = try XCTUnwrap(rich.document)
+        XCTAssertEqual(document.blocks[0].spans.filter { $0.symbol != nil }.map(\.text), ["QN"])
+        XCTAssertEqual(document.blocks[0].spans.first { $0.symbol != nil }?.bold, true)
+        XCTAssertEqual(rich.plain, "- Gọi QN và $Q_N$\n\nx2")
+        XCTAssertEqual(FormattedText(string: "Gọi $Q_N$").plain, "Gọi $Q_N$", "not from an LLM")
+    }
+
+    func testScriptsAreSmallAtEverySizeAndColor() throws {
+        for size in stride(from: Theme.Popup.fontSizes.lowerBound, through: Theme.Popup.fontSizes.upperBound, by: 1) {
+            for isMarkdown in [false, true] {
+                let text = shown("Gọi $Q_N$ và $x^2$ nhé", isMarkdown: isMarkdown, fontSize: size)
+                XCTAssertEqual(text.string, "Gọi QN và x2 nhé")
+                func attributes(_ character: String) -> [NSAttributedString.Key: Any] {
+                    text.attributes(at: (text.string as NSString).range(of: character).location, effectiveRange: nil)
+                }
+                let base = try XCTUnwrap(attributes("Q")[.font] as? NSFont)
+                XCTAssertEqual(base.pointSize, size)
+                for (character, sign) in [("N", -1.0), ("2", 1.0)] {
+                    let script = attributes(character)
+                    XCTAssertEqual(try XCTUnwrap(script[.font] as? NSFont).pointSize, size * 0.65, accuracy: 0.01)
+                    XCTAssertGreaterThan((script[.baselineOffset] as? Double ?? 0) * sign, size * 0.05)
+                    XCTAssertEqual(script[.foregroundColor] as? NSColor, .labelColor)
+                }
+                XCTAssertNil(attributes("nhé")[.baselineOffset])
+            }
+        }
+    }
+
+    func testLinesDoNotSpreadApart() {
+        func height(_ string: String, isMarkdown: Bool, size: Double) -> CGFloat {
+            TranslationTextView.height(of: .init(string: string, isMarkdown: isMarkdown, source: source), fontSize: size, width: 400)
+        }
+        for size in stride(from: Theme.Popup.fontSizes.lowerBound, through: Theme.Popup.fontSizes.upperBound, by: 1) {
+            for isMarkdown in [false, true] {
+                let without = height((1...10).map { "Dòng \($0) có QN và x2" }.joined(separator: "\n"), isMarkdown: isMarkdown, size: size)
+                let with = height((1...10).map { "Dòng \($0) có $Q_N$ và $x^2$" }.joined(separator: "\n"), isMarkdown: isMarkdown, size: size)
+                XCTAssertLessThanOrEqual(abs(with / without - 1), 0.05, "at size \(size)")
+            }
+        }
+    }
+
+    func testHeightIsMeasuredOnWhatIsShown() async throws {
+        defer { PopupController.shared.close() }
+        let latex = String(repeating: "$Q_{\\text{SQL}}$ và ", count: 30)
+        for isMarkdown in [false, true] {
+            let text = FormattedText(string: latex, isMarkdown: isMarkdown, source: source)
+            let (_, _, view) = try await stream(latex, isMarkdown: isMarkdown, atOnce: true)
+            let layout = try XCTUnwrap(view.layoutManager), container = try XCTUnwrap(view.textContainer)
+            layout.ensureLayout(for: container)
+            let height = TranslationTextView.height(of: text, fontSize: AppSettings.popupFontSize, width: view.bounds.width)
+            XCTAssertEqual(height, ceil(layout.usedRect(for: container).height) + view.textContainerInset.height * 2 + 2, accuracy: 1)
+            XCTAssertLessThan(height, TranslationTextView.height(of: .init(string: latex), fontSize: AppSettings.popupFontSize, width: view.bounds.width) * 0.7)
+        }
+    }
+
+    func testAParagraphAfterAFormulaStartsNormally() throws {
+        let text = shown("Gọi $Q_N$\n\nXong", isMarkdown: true)
+        let newline = text.attributes(at: (text.string as NSString).range(of: "\n").location, effectiveRange: nil)
+        XCTAssertNil(newline[.baselineOffset])
+        XCTAssertEqual((newline[.font] as? NSFont)?.pointSize, 14)
+    }
+
+    /// Streams into a real popup, one character at a time, and returns what the text view showed.
+    private func stream(_ reply: String, isMarkdown: Bool, atOnce: Bool = false) async throws -> (steps: [String], end: NSAttributedString, view: NSTextView) {
+        func find(_ view: NSView) -> NSTextView? { (view as? NSTextView) ?? view.subviews.lazy.compactMap(find).first }
+        let model = PopupController.shared.show(original: "Let QN and x2 be numbers", target: .vietnamese,
+                                                anchor: NSRect(x: 300, y: 500, width: 100, height: 20), onReplace: nil)
+        model.isMarkdown = isMarkdown
+        var steps: [String] = [], view: NSTextView?
+        for piece in atOnce ? [reply] : reply.map(String.init) {
+            model.appendTranslation(piece)
+            try await Task.sleep(for: .milliseconds(atOnce ? 100 : 4))
+            view = view ?? NSApp.windows.lazy.filter(\.isVisible).compactMap(\.contentView).compactMap(find).first
+            if let text = view?.string, steps.last != text { steps.append(text) }
+        }
+        model.finishTranslation()
+        try await Task.sleep(for: .milliseconds(100))
+        let end = try XCTUnwrap(view)
+        return (steps, NSAttributedString(attributedString: try XCTUnwrap(end.textStorage)), end)
+    }
+
+    func testStreamedTextEndsLikeTextShownAtOnce() async throws {
+        defer { PopupController.shared.close() }
+        for isMarkdown in [false, true] {
+            let reply = "Gọi $Q_N$ là số.\nVà \\(x^2\\) giá $5"
+            let (steps, end, _) = try await stream(reply, isMarkdown: isMarkdown)
+            XCTAssertGreaterThan(steps.count, 10)
+            for step in steps where !step.contains("Let QN") {
+                XCTAssertFalse(step.contains("$") || step.contains("\\") || step.contains("_"), step)
+            }
+            XCTAssertEqual(end.string.replacingOccurrences(of: "\u{2028}", with: "\n"), "Gọi QN là số.\nVà x2 giá $5")
+            let atOnce = FormattedText(string: reply, isMarkdown: isMarkdown, source: source).attributed(fontSize: AppSettings.popupFontSize, color: Theme.Popup.text)
+            XCTAssertEqual(end.string, atOnce.string)
+            for index in 0..<end.length {
+                for key in [NSAttributedString.Key.font, .baselineOffset] {
+                    XCTAssertEqual(end.attribute(key, at: index, effectiveRange: nil) as? NSObject,
+                                   atOnce.attribute(key, at: index, effectiveRange: nil) as? NSObject, "\(key.rawValue) at \(index)")
+                }
+            }
+        }
+    }
+
+    func testOnlyRepliesFromAnLLMAreRead() {
+        let model = TranslationPopupModel(original: "Let QN be", target: .vietnamese)
+        model.setTranslation("Gọi $Q_N$")
+        model.finishTranslation()
+        XCTAssertEqual(model.result.plain, "Gọi QN")
+        model.usesPrompt = false
+        XCTAssertEqual(model.result.plain, "Gọi $Q_N$")
+        let latex = TranslationPopupModel(original: "Let $Q_N$ be", target: .vietnamese)
+        latex.setTranslation("Gọi $Q_N$")
+        latex.finishTranslation()
+        XCTAssertEqual(latex.result.plain, "Gọi $Q_N$")
+    }
+
+    func testACachedTranslationLooksTheSame() async throws {
+        let provider = SymbolProvider(reply: "Gọi $Q_N$ là số \(UUID().uuidString)")
+        TranslationService.shared.providerOverride = provider
+        defer { TranslationService.shared.providerOverride = nil }
+        var results: [String] = []
+        for _ in 0..<2 {
+            let model = TranslationPopupModel(original: "Let QN be a number", target: .vietnamese)
+            for try await event in TranslationService.shared.stream(text: model.original, from: .english, to: .vietnamese) {
+                if case .delta(let delta) = event { model.appendTranslation(delta) }
+                if case .replace(let text) = event { model.setTranslation(text) }
+            }
+            model.finishTranslation()
+            XCTAssertEqual(model.result.attributed(fontSize: 14, color: .black).string.prefix(6), "Gọi QN")
+            results.append(model.translation)
+        }
+        XCTAssertEqual(provider.count, 1, "the second one came from the cache")
+        XCTAssertEqual(results[0], results[1])
+    }
+}
+
+private final class SymbolProvider: TranslationProvider {
+    let id = "symbols-\(UUID().uuidString)"
+    let usesPrompt = true
+    private(set) var count = 0
+    private let reply: String
+    init(reply: String) { self.reply = reply }
+
+    func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> {
+        count += 1
+        return AsyncThrowingStream { $0.yield(self.reply); $0.finish() }
+    }
+}
