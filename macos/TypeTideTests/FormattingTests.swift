@@ -130,6 +130,16 @@ final class FormattingReaderTests: XCTestCase {
 
 @MainActor
 final class MarkdownTests: XCTestCase {
+    func testInlineFormulasKeepTheirBrackets() {
+        for text in ["Gọi \\(Q_N\\) là số quý.", "\\(x\\) và \\(y\\)"] {
+            let document = RichDocument(blocks: [.init(kind: .paragraph, spans: [.init(text: text)])])
+            XCTAssertEqual(Markdown.string(document), text, "sent as written")
+            XCTAssertEqual(Markdown.document(text), document, "read as written")
+        }
+        // Without an opening bracket it is still an escaped ")".
+        XCTAssertEqual(Markdown.spans("1\\) a").map(\.text), ["1) a"])
+    }
+
     func testEveryFixtureSurvivesMarkdownAndHTML() throws {
         let documents = try [html("chrome.html"), html("google-docs.html"), html("word.html"),
                              XCTUnwrap(RTFReader.document(fixture("textedit.rtf")))]

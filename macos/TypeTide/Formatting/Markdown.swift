@@ -129,17 +129,19 @@ nonisolated enum Markdown {
     static func escaping(_ text: String, inStyle: Bool = false) -> String {
         let characters = Array(text)
         let mayHoldLink = text.contains("](")
-        var out = ""
+        var out = "", isInFormula = false
         for (index, character) in characters.enumerated() {
             let next = index + 1 < characters.count ? characters[index + 1] : nil
             let needsEscape = switch character {
             case "*": inStyle || next?.isWhitespace == false
             case "`": true
             case "[": mayHoldLink
-            case "\\": next.map(escapable.contains) ?? false
+            // The ")" of "\(…\)" isn't an escaped bracket.
+            case "\\": !(isInFormula && next == ")") && (next.map(escapable.contains) ?? false)
             case "<": String(characters[index...].prefix(4)).lowercased() == "<br>"
             default: false
             }
+            if character == "\\", next == "(" || next == ")" { isInFormula = next == "(" }
             if needsEscape { out += "\\" }
             out.append(character)
         }
@@ -249,7 +251,7 @@ nonisolated enum Markdown {
 
     static func spans(_ text: String) -> [Span] {
         let characters = Array(text)
-        var out: [Span] = [], buffer = "", bold = false, italic = false, index = 0
+        var out: [Span] = [], buffer = "", bold = false, italic = false, index = 0, isInFormula = false
         func flush() {
             if !buffer.isEmpty { out.append(Span(text: buffer, bold: bold, italic: italic)) }
             buffer = ""
@@ -273,6 +275,12 @@ nonisolated enum Markdown {
         while index < characters.count {
             let character = characters[index]
             let next = index + 1 < characters.count ? characters[index + 1] : nil
+            if character == "\\", let next, next == "(" || (next == ")" && isInFormula) {
+                isInFormula = next == "("
+                buffer += "\\\(next)"
+                index += 2
+                continue
+            }
             if character == "\\", let next, escapable.contains(next) {
                 buffer.append(next)
                 index += 2
