@@ -1,5 +1,12 @@
 # Thay đổi
 
+## 1.0.3
+
+- Đọc chữ copy từ PDF tốt hơn: câu bị ngắt dòng được nối lại cả khi dòng sau bắt đầu bằng chữ hoa, số, dấu ngoặc hoặc địa chỉ web, và mục danh sách dài không còn bị tách đôi.
+- Từ bị gạch nối ở cuối dòng được ghép lại ("coun-" và "tries" thành "countries"). Từ có gạch nối thật như "well-known" giữ nguyên.
+- ⌥R, Services và ô đang soạn luôn giữ nguyên từng dòng bạn viết.
+- Bảng dịch không còn sót nửa dòng chữ gốc bên dưới bản dịch.
+
 ## 1.0.2
 
 - Khi macOS hỏi mật khẩu để đọc API key, bảng dịch không còn bị đóng: nhập xong, Blyp dịch tiếp ngay trong bảng đó.
