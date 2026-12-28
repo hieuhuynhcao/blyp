@@ -109,6 +109,34 @@ final class SymbolRecognitionTests: XCTestCase {
         ] { XCTAssertEqual(plain(latex, source: source), expected, "\(latex) from \(source)") }
     }
 
+    /// "x2" next to "x1" is the second x, whatever the model says.
+    func testANumberInASequenceNeverBecomesAnExponent() {
+        for (latex, source, expected) in [
+            ("$x^2$", "x1, x2 and x3", "[x2]"),
+            ("$x^{2}$", "x0 and x2", "[x2]"),
+            ("$x^2$", "x2, ..., xn", "[x2]"),
+            ("$x^2$", "x2, …, xk", "[x2]"),
+            ("$x^2$", "x₁ and x2", "[x2]"),
+            ("x$^2$", "x1 and x2", "x[2]"),
+            ("$x^{12}$", "x1 and x12", "[x12]"),
+            ("$θ^2$", "θ1 and θ2", "[θ2]"),
+            ("$\\theta^2$", "θ1 and θ2", "[θ2]"),
+            ("$y = w_1x_1 + w_2x^2$", "y = w1x1 + w2x2", "[y = w|_1|x|_1| + w|_2|x2]"),
+            ("$x_2$", "x1 and x2", "[x|_2]"),
+            // Written as a power in the source, or no other number.
+            ("$x^2$", "x1 and x²", "[x|^2]"),
+            ("$x^2$", "x1 and x^2", "[x|^2]"),
+            ("$x^2$", "x2 grows", "[x|^2]"),
+            ("$x^2$", "x2 and y1, max1, x20 m", "[x2]"),
+            ("$x^2$", "x2 and y1, max1", "[x|^2]"),
+            ("$x^2$", "x2 + x³", "[x|^2]"),
+            ("$R^2$", "R2 = 0.9 from an open plan", "[R|^2]"),
+            ("$x^n$", "x1 and xn", "[x|^n]"),
+            ("$x_i^2$", "x1 and xi2", "[x|_i|^2]")
+        ] { XCTAssertEqual(read(latex, source: source), expected, "\(latex) from \(source)") }
+        XCTAssertEqual(plain("$x^2$", source: "x1 and x2"), "x2")
+    }
+
     func testStreamingNeverShowsHalfAFormula() {
         for text in ["Gọi $Q_N$ là số quý.", "Gọi \\(Q_{SQL}\\) là $\\alpha \\leq \\text{số quý}$ nhé"] {
             let done = read(text)

@@ -29,6 +29,7 @@ final class SymbolSource {
     private let text: String
     let hasDollar: Bool
     private var forms: [String: String] = [:]
+    private var sequences: [String: Bool] = [:]
     /// By `isPartial`.
     fileprivate var lastScan: [Bool: (text: String, pieces: [SymbolScanner.Piece], length: Int)] = [:]
     private lazy var words = Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
@@ -54,6 +55,33 @@ final class SymbolSource {
         let form = find(formula) ?? fallback
         forms[fallback] = form
         return form
+    }
+
+    /// The formula without exponents that are really numbers in a sequence: "x^2" when the source also has "x1".
+    /// `before` is the character in front of the formula.
+    func withoutFalsePowers(_ runs: [SymbolFormula.Run], before: Character?) -> [SymbolFormula.Run] {
+        var result: [SymbolFormula.Run] = []
+        for run in runs {
+            var run = run
+            let base = result.isEmpty ? before : result.last?.script == 0 ? result.last?.text.last : nil
+            if run.script > 0, let base, base.isLetter, run.text.allSatisfy(\.isNumber), isInSequence(base, number: run.text) { run.script = 0 }
+            if run.script == 0, result.last?.script == 0 { result[result.count - 1].text += run.text } else { result.append(run) }
+        }
+        return result
+    }
+
+    private func isInSequence(_ base: Character, number: String) -> Bool {
+        let key = "\(base)\(number)"
+        if let known = sequences[key] { return known }
+        let letter = NSRegularExpression.escapedPattern(for: Self.folding(String(base)).text)
+        // "max1" has no "x" of its own.
+        let start = "(?<![\\p{Latin}\\p{Greek}])\(letter)"
+        func has(_ pattern: String) -> Bool { folded.text.range(of: pattern, options: .regularExpression) != nil }
+        let isWrittenAsPower = has("\(start)\\^\\{?\(number)(?!\\d)")
+        let result = !isWrittenAsPower && (has("\(start)_?\\{?(?!\(number)(?!\\d))\\d")
+            || has("(?:\\.\\.\\.|…|⋯)[\\s,]*\(letter)_?\\p{Latin}(?!\\p{Latin})"))
+        sequences[key] = result
+        return result
     }
 
     private func find(_ formula: SymbolFormula) -> String? {
@@ -223,7 +251,7 @@ private struct FormulaParser {
 
     mutating func parse() -> Result {
         do {
-            var formula = SymbolFormula(runs: try read())
+            var formula = SymbolFormula(runs: source.withoutFalsePowers(try read(), before: start > 0 ? characters[start - 1] : nil))
             formula.plain = source.plainForm(of: formula)
             return .formula(formula)
         } catch { return error as? Stop == .incomplete ? .incomplete : .invalid }
