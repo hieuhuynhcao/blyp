@@ -68,7 +68,7 @@ struct OpenAIProvider: TranslationProvider {
                     "messages": [
                         ["role": "system", "content": TranslationPrompt.system(target: request.target, source: request.source, style: request.style,
                                                                                     prompt: request.prompt, boundary: request.boundary,
-                                                                                    isRetry: request.isRetry, formatRules: request.formatRules)],
+                                                                                    isRetry: request.isRetry, symbolRule: request.symbolRule, formatRules: request.formatRules)],
                         ["role": "user", "content": TranslationPrompt.user(request.text, target: request.target, boundary: request.boundary)]
                     ]
                 ]

@@ -43,9 +43,11 @@ final class TranslationService {
             ?? (AppSettings.keepsFormatting ? PreparedText(text: text, joinsLines: joinsLines, isWord: { word in
                 language.map { Hyphenation.isInDictionary(word, language: $0) } ?? false
             }) : nil)
+        // Only for text that is read, never for text that may be replaced.
+        let mayRestoreScripts = joinsLines && provider.usesPrompt && SymbolSource(text) != nil
         let cacheKey = TranslationCache.shared.key(backend: provider.cacheIdentity,
                                                    prompt: provider.usesPrompt ? prompt : nil,
-                                                   from: from, to: to, style: style, format: prepared?.format ?? "plain",
+                                                   from: from, to: to, style: style, format: (prepared?.format ?? "plain") + (mayRestoreScripts ? ", scripts" : ""),
                                                    text: prepared?.identity ?? text)
         let characterCount = text.count
         let source = prepared?.request ?? text
@@ -62,6 +64,7 @@ final class TranslationService {
             let task = Task {
                 var firstToken: ContinuousClock.Instant?
                 var request = TranslationRequest(text: source, source: from, target: to, style: style, prompt: prompt)
+                if mayRestoreScripts { request.symbolRule = TranslationPrompt.lostScriptsRule }
                 if let prepared {
                     request.formatRules = TranslationPrompt.formatRules(isMarkdown: prepared.isMarkdown,
                                                                         hasPlaceholders: !prepared.placeholders.values.isEmpty)

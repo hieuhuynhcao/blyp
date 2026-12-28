@@ -60,6 +60,7 @@ struct TranslationRequest {
     var boundary = TranslationPrompt.makeBoundary()
     /// The previous reply looked like an answer or was cut short.
     var isRetry = false
+    var symbolRule = TranslationPrompt.strictSymbolRule
     /// Extra fixed rules when the text carries Markdown or placeholders.
     var formatRules: String?
 }

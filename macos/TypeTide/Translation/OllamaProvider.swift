@@ -40,7 +40,7 @@ struct OllamaProvider: TranslationProvider {
                     return
                 }
                 let prompt = TranslationPrompt.plain(request.text, target: request.target, source: request.source, style: request.style,
-                                                     prompt: request.prompt, boundary: request.boundary, isRetry: request.isRetry, formatRules: request.formatRules)
+                                                     prompt: request.prompt, boundary: request.boundary, isRetry: request.isRetry, symbolRule: request.symbolRule, formatRules: request.formatRules)
                 do {
                     do {
                         try await performOllamaRequest(

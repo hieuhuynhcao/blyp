@@ -415,15 +415,65 @@ final class SymbolCopyTests: XCTestCase {
     }
 }
 
+/// Which rule about symbols goes with which request.
+@MainActor
+final class SymbolRuleTests: XCTestCase {
+    private let provider = SymbolProvider(reply: "Gọi $Q_N$ là số")
+
+    override func setUp() async throws { TranslationService.shared.providerOverride = provider }
+    override func tearDown() async throws { TranslationService.shared.providerOverride = nil }
+
+    private func translate(_ text: String, document: RichDocument? = nil, joinsLines: Bool) async throws {
+        for try await _ in TranslationService.shared.stream(text: text, document: document, from: .english, to: .vietnamese, joinsLines: joinsLines) {}
+    }
+
+    func testOnlyReadingTextWithoutLaTeXMayAddScripts() async throws {
+        let id = UUID().uuidString.prefix(8)
+        for (text, joinsLines, mayAdd) in [
+            ("Let QN be \(id)", true, true), ("Let QN be \(id)", false, false),
+            ("Let $Q_N$ be \(id)", true, false), ("Let $Q_N$ be \(id)", false, false)
+        ] {
+            try await translate(text, joinsLines: joinsLines)
+            XCTAssertEqual(provider.last?.symbolRule, mayAdd ? TranslationPrompt.lostScriptsRule : TranslationPrompt.strictSymbolRule, text)
+        }
+        _ = try await TranslationService.shared.translateFully(text: "Fully QN \(id)", from: .english, to: .vietnamese)
+        XCTAssertEqual(provider.last?.symbolRule, TranslationPrompt.strictSymbolRule, "⌥R and Services")
+    }
+
+    func testTheTwoRulesNeverShareACachedResult() async throws {
+        let text = "Let QN be \(UUID().uuidString.prefix(8))"
+        let document = RichDocument(blocks: [.init(kind: .heading(1), spans: [.init(text: text)])])
+        for document in [nil, document] {
+            let before = provider.count
+            for joinsLines in [true, false, true, false] { try await translate(text, document: document, joinsLines: joinsLines) }
+            let first = provider.count
+            XCTAssertGreaterThanOrEqual(first - before, 2)
+            for joinsLines in [true, false] { try await translate(text, document: document, joinsLines: joinsLines) }
+            XCTAssertEqual(provider.count, first, "both are cached by now")
+        }
+    }
+
+    func testThePromptHasExactlyOneSymbolRule() {
+        for rule in [TranslationPrompt.strictSymbolRule, TranslationPrompt.lostScriptsRule] {
+            let prompt = TranslationPrompt.system(target: .vietnamese, source: .english, symbolRule: rule)
+            for other in [TranslationPrompt.strictSymbolRule, TranslationPrompt.lostScriptsRule] {
+                XCTAssertEqual(prompt.contains(other), other == rule)
+            }
+        }
+    }
+}
+
 private final class SymbolProvider: TranslationProvider {
     let id = "symbols-\(UUID().uuidString)"
     let usesPrompt = true
     private(set) var count = 0
+    private(set) var last: TranslationRequest?
     private let reply: String
     init(reply: String) { self.reply = reply }
 
     func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> {
         count += 1
+        last = request
         return AsyncThrowingStream { $0.yield(self.reply); $0.finish() }
     }
 }
