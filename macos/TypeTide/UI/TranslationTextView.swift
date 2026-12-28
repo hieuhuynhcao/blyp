@@ -114,7 +114,7 @@ struct TranslationTextView: NSViewRepresentable {
             storage.replaceCharacters(in: NSRange(location: start, length: storage.length - start),
                                       with: new.text.attributedSubstring(from: NSRange(location: start, length: new.text.length - start)))
             old.lastBlock = new.lastBlock
-            resetScroll()
+            didReplaceText()
         } else if extendsOld {
             let added = String(text.string.dropFirst(old.text.count))
             if !added.isEmpty { storage.append(NSAttributedString(string: added, attributes: attributes)) }
@@ -123,10 +123,12 @@ struct TranslationTextView: NSViewRepresentable {
             }
         } else {
             storage.setAttributedString(NSAttributedString(string: text.string, attributes: attributes))
-            resetScroll()
+            didReplaceText()
         }
 
-        func resetScroll() {
+        func didReplaceText() {
+            // AppKit only redraws the new lines, so a longer old text would stay visible right below them.
+            textView.needsDisplay = true
             if color != old.color {
                 // The insertion point follows new text; keep the reader at the start.
                 textView.setSelectedRange(NSRange(location: 0, length: 0))
