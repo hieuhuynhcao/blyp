@@ -9,8 +9,10 @@
 - ⌥R, Services và ô đang soạn luôn giữ nguyên từng dòng bạn viết.
 - Bảng dịch ở yên khi bạn bấm ra ngoài hoặc đổi app. Đóng bằng nút X, hoặc bấm vào bảng rồi nhấn Esc. Nút Ghim đã bỏ vì không còn cần.
 - **Thay chữ** kiểm tra lại đúng app, đúng ô và đoạn gốc còn được chọn trước khi dán. Nếu không khớp, Blyp giữ bảng mở và nói rõ, không dán bừa. Nút này dùng được cả khi bạn đã chuyển sang app khác: Blyp tự quay lại đúng cửa sổ rồi mới dán.
+- Sau khi dán, Blyp kiểm tra chữ đã đổi chưa. Nếu app chưa nhận lệnh dán, bảng hiện lại để bạn bấm lần nữa hoặc sao chép. App nhận lệnh dán chậm không còn bị dán nhầm nội dung cũ trong clipboard.
 - **Tự cập nhật:** bấm **Cập nhật** khi có bản mới, Blyp tải từ GitHub, kiểm tra chữ ký, thay bản cũ rồi mở lại. Blyp không bao giờ tự cài khi bạn chưa bấm. Lần này vẫn cần cài bằng tay, từ bản sau mới dùng được.
 - Có bản mới, Blyp hiện một thông báo nhỏ đúng một lần cho mỗi phiên bản. Mục **Cập nhật** trong Cài đặt cho biết phiên bản đang dùng.
+- Khi macOS hỏi mật khẩu để đọc API key, bảng dịch không còn bị đóng: nhập xong, Blyp dịch tiếp ngay trong bảng đó. Mỗi key chỉ được đọc một lần cho mỗi lần mở app, nên macOS ít hỏi lại hơn.
 - Bảng dịch không còn sót nửa dòng chữ gốc bên dưới bản dịch.
 
 ## 1.0.2
