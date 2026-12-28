@@ -81,7 +81,7 @@ nonisolated struct PreparedText: Sendable {
         masked = masked.replacing(/`[^`\n]+`/) { placeholders.token(for: String($0.0)) }
         masked = Self.maskURLs(masked) { placeholders.token(for: $0) }
         var lines = Self.lines(masked)
-        if joinsLines { lines = Self.joiningWrappedLines(lines) }
+        if joinsLines { lines = Self.joiningWrappedLines(lines, placeholders) }
         self.joinsLines = joinsLines
         content = .lines(lines)
         request = Self.string(lines)
@@ -158,12 +158,13 @@ nonisolated struct PreparedText: Sendable {
 
     /// PDFs and mail break lines in the middle of a sentence. Those breaks aren't layout, and
     /// translating half sentences reads badly.
-    private static func joiningWrappedLines(_ lines: [TextLine]) -> [TextLine] {
+    private static func joiningWrappedLines(_ lines: [TextLine], _ placeholders: Placeholders) -> [TextLine] {
+        let wrapping = LineWrapping(lines, placeholders: placeholders)
         var result: [TextLine] = []
-        for line in lines {
-            if let last = result.last, line.blankLinesBefore == 0, !line.hasMarker,
-               last.text.count >= 40, let end = last.text.last, end.isLetter || end == "," || end == "-",
-               line.text.first?.isLowercase == true {
+        for (index, line) in lines.enumerated() {
+            if let last = result.last, line.blankLinesBefore == 0, !line.hasMarker, let end = last.text.last,
+               (last.text.count >= 40 && (end.isLetter || end == "," || end == "-") && line.text.first?.isLowercase == true)
+                || wrapping.continues(after: index - 1) {
                 result[result.count - 1].text += (end == "-" ? "" : " ") + line.text
             } else {
                 result.append(line)
