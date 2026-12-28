@@ -38,6 +38,7 @@ final class SymbolRecognitionTests: XCTestCase {
             ("$x^{n+1} = 2$", "[x|^n+1| = 2]"),
             ("$Revenue_{2024}$", "[Revenue|_2024]"),
             ("m$^2$ và 30$^\\circ$C", "m[^2] và 30[°]C"),
+            ("h$_i$ và W$_{out}$", "h[_i] và W[_out]"),
             ("$a_1$$b_2$", "[a|_1][b|_2]"),
             ("$QN$", "[QN]"),
             ("$95\\%$", "[95%]"),
@@ -62,7 +63,7 @@ final class SymbolRecognitionTests: XCTestCase {
     }
 
     func testOnePartThatIsNotRecognizedKeepsTheWholeFormula() {
-        for text in ["$\\frac{a}{b}$", "$x_{a_b}$", "$\\sqrt{x}$", "$Q_N + \\foo$", "$x^2^3$", "$x_$", "$x_{}$", "$$Q_N$$", "$Q_{N$",
+        for text in ["$\\frac{a}{b}$", "$x_{a_b}$", "$\\sqrt{x}$", "$Q_N + \\foo$", "$x^2^3$", "$_i$", "$x_$", "$x_{}$", "$$Q_N$$", "$Q_{N$",
                      "$\\text{a$", "$x_a_b$", "$a & b$", "$x^10$", "\\(Q_N", "$Q_N\n$", "$ Q_N $"] {
             XCTAssertEqual(read(text), text)
         }
@@ -103,7 +104,8 @@ final class SymbolRecognitionTests: XCTestCase {
             ("$10^6$", "item 106", "10^6"),
             ("$10^6$", "item 106, then 10⁶", "10⁶"),
             ("$x^{n+1}$", "Nothing here", "x^(n+1)"),
-            ("10 m$^2$", "10 m2", "10 m^2")
+            ("10 m$^2$", "10 m2", "10 m^2"),
+            ("h$_i$", "hi", "h_i")
         ] { XCTAssertEqual(plain(latex, source: source), expected, "\(latex) from \(source)") }
     }
 

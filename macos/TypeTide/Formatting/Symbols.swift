@@ -240,8 +240,8 @@ private struct FormulaParser {
         position = start + (isDollar ? 1 : 2)
         let content = position
         let first = try peek()
+        let isAfterWord = start > 0 && characters[start - 1].isASCII && (characters[start - 1].isLetter || characters[start - 1].isNumber)
         if isDollar {
-            let isAfterWord = start > 0 && characters[start - 1].isASCII && (characters[start - 1].isLetter || characters[start - 1].isNumber)
             // "US$20" and "5$" are money; "m$^2$" isn't.
             guard !first.isWhitespace, !isAfterWord || "^_".contains(first) else { throw Stop.invalid }
         }
@@ -260,7 +260,7 @@ private struct FormulaParser {
                 scripts = []
             case "_", "^":
                 let script = character == "_" ? -1 : 1
-                guard scripts.insert(script).inserted, script > 0 || position > content else { throw Stop.invalid }
+                guard scripts.insert(script).inserted, script > 0 || position > content || isAfterWord else { throw Stop.invalid }
                 position += 1
                 try self.script(script)
                 hasMarkup = true
