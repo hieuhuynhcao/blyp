@@ -74,14 +74,15 @@ nonisolated struct PreparedText: Sendable {
 
     /// Plain text: keeps line breaks, blank lines, indentation and markers.
     /// `joinsLines` undoes the breaks inside a sentence that PDFs and mail add, which is only right for reading.
-    init(text: String, joinsLines: Bool = true) {
+    /// `isWord` looks a word up in a dictionary, to undo hyphenation.
+    init(text: String, joinsLines: Bool = true, isWord: @escaping (String) -> Bool = { _ in false }) {
         var placeholders = Placeholders(avoiding: text)
         var masked = text.replacingOccurrences(of: "\r\n", with: "\n")
         masked = masked.replacing(/(?m)^[ \t]*(`{3,})[^`\n]*\n(?:[\s\S]*?\n)?[ \t]*\1[ \t]*$/) { placeholders.token(for: String($0.0)) }
         masked = masked.replacing(/`[^`\n]+`/) { placeholders.token(for: String($0.0)) }
         masked = Self.maskURLs(masked) { placeholders.token(for: $0) }
         var lines = Self.lines(masked)
-        if joinsLines { lines = Self.joiningWrappedLines(lines, placeholders) }
+        if joinsLines { lines = Self.joiningWrappedLines(lines, placeholders, isWord) }
         self.joinsLines = joinsLines
         content = .lines(lines)
         request = Self.string(lines)
@@ -158,18 +159,26 @@ nonisolated struct PreparedText: Sendable {
 
     /// PDFs and mail break lines in the middle of a sentence. Those breaks aren't layout, and
     /// translating half sentences reads badly.
-    private static func joiningWrappedLines(_ lines: [TextLine], _ placeholders: Placeholders) -> [TextLine] {
+    private static func joiningWrappedLines(_ lines: [TextLine], _ placeholders: Placeholders,
+                                            _ isWord: @escaping (String) -> Bool) -> [TextLine] {
         let wrapping = LineWrapping(lines, placeholders: placeholders)
+        let hyphenation = Hyphenation(source: lines, isWord: isWord)
         var result: [TextLine] = []
         for (index, line) in lines.enumerated() {
+            if result.last?.text.last == Hyphenation.softHyphen {
+                // Only ever visible where a line broke.
+                result[result.count - 1].text.removeLast()
+                if line.blankLinesBefore == 0, !line.hasMarker { result[result.count - 1].text += line.text; continue }
+            }
             if let last = result.last, line.blankLinesBefore == 0, !line.hasMarker, let end = last.text.last,
                (last.text.count >= 40 && (end.isLetter || end == "," || end == "-") && line.text.first?.isLowercase == true)
                 || wrapping.continues(after: index - 1) {
-                result[result.count - 1].text += (end == "-" ? "" : " ") + line.text
+                result[result.count - 1].text = end == "-" ? hyphenation.join(last.text, line.text) : last.text + " " + line.text
             } else {
                 result.append(line)
             }
         }
+        if result.last?.text.last == Hyphenation.softHyphen { result[result.count - 1].text.removeLast() }
         return result
     }
 

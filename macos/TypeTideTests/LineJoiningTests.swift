@@ -335,3 +335,54 @@ final class LineJoiningRuleTests: XCTestCase {
             """)
     }
 }
+
+/// Words a PDF broke at the end of a line. These go through the service, so they use the real macOS dictionary.
+@MainActor
+final class HyphenationTests: XCTestCase {
+    override func tearDown() async throws { TranslationService.shared.providerOverride = nil }
+
+    private func sent(_ text: String, joinsLines: Bool = true) async throws -> String {
+        let provider = ShoutingProvider()
+        TranslationService.shared.providerOverride = provider
+        for try await _ in TranslationService.shared.stream(text: text, from: .english, to: .vietnamese, joinsLines: joinsLines) {}
+        return provider.requests.joined(separator: "|")
+    }
+
+    func testABrokenWordIsPutBackTogether() async throws {
+        let result = try await sent("The agreement about the river was signed by nine coun-\ntries in the spring.")
+        XCTAssertEqual(result, "The agreement about the river was signed by nine countries in the spring.")
+    }
+
+    func testRealHyphensStay() async throws {
+        for (first, second) in [("well-", "known"), ("long-", "term"), ("re-", "sign"), ("state-of-the-", "art"), ("two-", "thirds")] {
+            let result = try await sent("The people of the harbor were talking about a \(first)\n\(second) plan for the trees.")
+            XCTAssertEqual(result, "The people of the harbor were talking about a \(first)\(second) plan for the trees.")
+        }
+    }
+
+    func testTheSelectionItselfCanSettleIt() async throws {
+        // No dictionary has this name.
+        var result = try await sent("Blorvik is a small town. Many people visit the market in Blor-\nvik every year.")
+        XCTAssertEqual(result, "Blorvik is a small town. Many people visit the market in Blorvik every year.")
+        result = try await sent("Many people who live near the water visit the market in Blor-\nvik every year.")
+        XCTAssertEqual(result, "Many people who live near the water visit the market in Blor-vik every year.", "unsure")
+        // "coop" is in the dictionary, but this text writes it with a hyphen.
+        result = try await sent("Our co-op is open. Everyone in the street is a member of the co-\nop since May.")
+        XCTAssertEqual(result, "Our co-op is open. Everyone in the street is a member of the co-op since May.")
+    }
+
+    func testSoftHyphensAlwaysGo() async throws {
+        var result = try await sent("The market in Blor\u{AD}\nvik is open.")
+        XCTAssertEqual(result, "The market in Blorvik is open.")
+        result = try await sent("The market in Blor\u{AD}\n\nNext page")
+        XCTAssertEqual(result, "The market in Blor\n\nNext page")
+    }
+
+    func testReplacedTextKeepsItsHyphens() async throws {
+        for hyphen in ["-", "\u{AD}"] {
+            let text = "The agreement about the river was signed by nine coun\(hyphen)\ntries in the spring."
+            let result = try await sent(text, joinsLines: false)
+            XCTAssertEqual(result, text)
+        }
+    }
+}

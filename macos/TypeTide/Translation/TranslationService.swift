@@ -38,8 +38,11 @@ final class TranslationService {
         let provider = chosenProvider ?? provider()
         // Mixed text can be detected as the target language; "from Vietnamese into Vietnamese" would confuse a model.
         let from = from == to ? nil : from
+        let language = joinsLines ? from ?? Language.detect(in: text) : nil
         let prepared = document.map(PreparedText.init(document:))
-            ?? (AppSettings.keepsFormatting ? PreparedText(text: text, joinsLines: joinsLines) : nil)
+            ?? (AppSettings.keepsFormatting ? PreparedText(text: text, joinsLines: joinsLines, isWord: { word in
+                language.map { Hyphenation.isInDictionary(word, language: $0) } ?? false
+            }) : nil)
         let cacheKey = TranslationCache.shared.key(backend: provider.cacheIdentity,
                                                    prompt: provider.usesPrompt ? prompt : nil,
                                                    from: from, to: to, style: style, format: prepared?.format ?? "plain",
