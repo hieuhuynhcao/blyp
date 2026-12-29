@@ -176,6 +176,7 @@ enum AppSettings {
         static let popupFontSize = "popupFontSize"
         static let popupSize = "popupSize"
         static let popupPin = "popupPin"
+        static let floatingButtonStyle = "floatingButtonStyle"
         static let skipApps = "appSkipList"
         static let showsInDock = "showsInDock"
         static let hasCompletedFirstLaunch = "hasCompletedFirstLaunch"
@@ -239,6 +240,9 @@ enum AppSettings {
     // MARK: Popup
     static var popupStyle: PopupStyle {
         PopupStyle(rawValue: d.string(forKey: Keys.popupStyle) ?? "") ?? .glass
+    }
+    static var floatingButtonStyle: FloatingButtonStyle {
+        FloatingButtonStyle(rawValue: d.string(forKey: Keys.floatingButtonStyle) ?? "") ?? .blyp
     }
     static var popupFontSize: Double {
         let stored = d.object(forKey: Keys.popupFontSize) as? Double ?? Theme.Popup.defaultFontSize

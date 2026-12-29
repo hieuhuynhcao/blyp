@@ -13,7 +13,18 @@ final class SelectionIconTests: XCTestCase {
         try XCTUnwrap(NSApp.windows.compactMap { $0 as? NSPanel }.first { $0.isVisible && $0.level == .floating })
     }
 
-    private func show() { icon.show(near: selection, fallback: .zero) { _ in } }
+    /// Someone using the Mac meanwhile hides the button with any click, as they should.
+    private func wait(_ seconds: Double) async throws {
+        try await Task.sleep(for: .seconds(seconds))
+        let click = [CGEventType.leftMouseDown, .rightMouseDown].map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min()!
+        try XCTSkipIf(click < Date.now.timeIntervalSince(shownAt), "the mouse was clicked during the test")
+    }
+    private var shownAt = Date.now
+
+    private func show() {
+        shownAt = .now
+        icon.show(near: selection, fallback: .zero) { _ in }
+    }
 
     func testKeepsItsPlaceAndSizeInARoomierWindow() throws {
         var tapped: NSRect?
@@ -53,21 +64,21 @@ final class SelectionIconTests: XCTestCase {
 
     func testHidesAfterThreeSeconds() async throws {
         show()
-        try await Task.sleep(for: .seconds(2.6))
+        try await wait(2.6)
         XCTAssertTrue(icon.isVisible)
-        try await Task.sleep(for: .seconds(0.8))
+        try await wait(0.8)
         XCTAssertFalse(icon.isVisible)
     }
 
     func testStaysWhileThePointerIsOnItAndHidesSoonAfter() async throws {
         show()
         icon.hoverChanged(true)
-        try await Task.sleep(for: .seconds(3.6))
+        try await wait(3.6)
         XCTAssertTrue(icon.isVisible)
         icon.hoverChanged(false)
-        try await Task.sleep(for: .seconds(1.1))
+        try await wait(1.1)
         XCTAssertTrue(icon.isVisible)
-        try await Task.sleep(for: .seconds(0.8))
+        try await wait(0.8)
         XCTAssertFalse(icon.isVisible)
     }
 
@@ -76,7 +87,7 @@ final class SelectionIconTests: XCTestCase {
         icon.hoverChanged(true)
         icon.hoverChanged(false)
         show()
-        try await Task.sleep(for: .seconds(2))
+        try await wait(2)
         XCTAssertTrue(icon.isVisible)
     }
 }

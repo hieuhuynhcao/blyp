@@ -2,6 +2,13 @@
 nonisolated enum Vietnamese {
     static let strings: [String: String] = [
         "Unknown": "Không rõ",
+        "Blyp Purple": "Tím Blyp",
+        "Coral": "San hô",
+        "Ultraviolet": "Cực tím",
+        "Sunset": "Hoàng hôn",
+        "Lagoon": "Vịnh xanh",
+        "Mint": "Bạc hà",
+        "Citrus": "Chanh vàng",
         "Pin: always show the popup in this place": "Ghim: luôn hiện bảng ở vị trí này",
         "Unpin: show near the selected text": "Bỏ ghim: hiện gần chỗ bôi đen",
         "The window is pinned: it keeps its place and size": "Bảng đang ghim: giữ nguyên vị trí và cỡ",

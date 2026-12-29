@@ -134,11 +134,7 @@ private struct SelectionIconView: View {
 
     var body: some View {
         Button(action: action) {
-            Image(nsImage: BrandIcon.templateImage)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 16, height: 16)
-                .foregroundStyle(.white)
+            FloatingButtonFace(style: AppSettings.floatingButtonStyle, isHovering: hovering)
         }
         .buttonStyle(SelectionIconStyle(isHovering: hovering))
         .onHover { hovering = $0; onHover($0) }
@@ -156,10 +152,6 @@ private struct SelectionIconStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .frame(width: Theme.Popup.iconSize, height: Theme.Popup.iconSize)
-            .background { Circle().fill(Theme.accent).brightness(isHovering ? 0.08 : 0) }
-            .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
-            .contentShape(.circle)
             .scaleEffect(configuration.isPressed ? 0.94 : isHovering ? 1.06 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovering)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: configuration.isPressed)
