@@ -1,5 +1,13 @@
 # Thay đổi
 
+## 1.0.5
+
+- **Ghim bảng dịch:** bấm nút ghim ở đầu bảng để cố định vị trí và cỡ. Mọi lần dịch sau đều hiện đúng chỗ đó, kể cả sau khi đóng bảng hoặc mở lại Blyp. Kéo hoặc đổi cỡ bảng thì chỗ ghim đổi theo. Bấm lần nữa để bảng lại hiện gần chỗ bôi đen. Nút này khác nút Ghim đã bỏ ở 1.0.3, vốn chỉ giữ cho bảng không tự đóng.
+- Khi đang ghim, dịch đoạn mới sẽ thay nội dung ngay trong bảng, không nháy. Bảng giữ nguyên cỡ, chữ dài thì cuộn.
+- Có nhiều màn hình, Blyp nhớ chỗ ghim theo màn hình. Rút màn hình đó ra thì bảng tạm sang màn hình còn lại, cắm lại thì về chỗ cũ.
+- **Nút B nổi bật hơn:** nền tím đặc và viền trắng, dễ thấy trên mọi nền. Nút không tự ẩn khi bạn đang rê chuột trên nó.
+- **Số chú thích trong PDF:** "technique⁹" copy ra thành "technique9" nay hiện số nhỏ ở trên và không còn làm câu bị ngắt đôi. Có tác dụng với Apple Translation, Ollama và LLM trên cloud, khi đọc chữ không sửa được. Chỗ nào không chắc là chú thích thì Blyp giữ nguyên như bản gốc.
+
 ## 1.0.4
 
 - Ký hiệu toán đơn giản hiện đúng dạng: "QN" copy từ PDF hiện thành Q với chữ N nhỏ ở dưới, còn "x1, x2" thành x với số nhỏ ở dưới. Số mũ chỉ hiện khi văn bản cho thấy rõ là bình phương hoặc luỹ thừa. Chỉ áp dụng khi dịch bằng LLM trên cloud và đọc chữ không sửa được. LLM đoán chỗ nào bị mất chỉ số nên đôi khi bỏ sót hoặc đoán nhầm. Hiển thị được chỉ số trên, chỉ số dưới, chữ Hy Lạp và các dấu như ≤, ×, →.
