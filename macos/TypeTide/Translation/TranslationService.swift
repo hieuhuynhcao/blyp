@@ -39,7 +39,8 @@ final class TranslationService {
         // Mixed text can be detected as the target language; "from Vietnamese into Vietnamese" would confuse a model.
         let from = from == to ? nil : from
         let language = joinsLines ? from ?? Language.detect(in: text) : nil
-        let prepared = document.map(PreparedText.init(document:))
+        // Prose in a code box is translated only where nothing gets replaced.
+        let prepared = document.map { PreparedText(document: joinsLines ? CodeProse.opening($0) : $0) }
             ?? (AppSettings.keepsFormatting ? PreparedText(text: text, joinsLines: joinsLines, isWord: { word in
                 language.map { Hyphenation.isInDictionary(word, language: $0) } ?? false
             }) : nil)

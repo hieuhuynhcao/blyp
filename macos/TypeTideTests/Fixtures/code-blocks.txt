@@ -1,0 +1,347 @@
+##### swift
+struct Report: Codable {
+    let title: String
+    var rows: [Row] = []
+}
+##### swift, many comments
+/// Loads the report from the disk.
+/// Returns nil when the file is missing or broken.
+func loadReport(at url: URL) -> Report? {
+    // The file may be large, so it is read once.
+    guard let data = try? Data(contentsOf: url) else { return nil }
+    return try? JSONDecoder().decode(Report.self, from: data)
+}
+##### only comments, slashes
+// This function loads the data from the server.
+// It is called once when the app starts.
+// Do not call it from the main thread.
+##### only comments, Vietnamese slashes
+// Hàm này tải dữ liệu từ máy chủ.
+// Chỉ gọi một lần khi mở ứng dụng.
+##### only comments, python
+# Tải dữ liệu từ thư mục gốc.
+# Sau đó bỏ các dòng trùng nhau.
+# Cuối cùng lưu lại thành file mới.
+##### only comments with blank lines, python
+# Load the data from the disk.
+
+# Clean the rows that have no customer.
+
+# Save the result for the next step.
+##### one comment
+# Cài đặt các thư viện trước khi chạy chương trình này
+##### one comment, slashes
+// TODO: remove this when the new server is ready.
+##### block comment
+/*
+ * The cache keeps the last two hundred results.
+ * It is cleared when the app quits.
+ */
+##### middle of a block comment
+ * The cache keeps the last two hundred results.
+ * It is cleared when the app quits.
+ * Only the main thread may change it.
+##### docstring
+"""
+Tính doanh thu theo từng tháng.
+
+Kết quả được làm tròn tới hai chữ số. Tháng không có đơn hàng thì trả về số không.
+"""
+##### python with a docstring
+def revenue(rows):
+    """Return the total revenue of the given rows.
+
+    Rows without a price are skipped, because they are drafts.
+    """
+    return sum(row.price for row in rows if row.price)
+##### python, short
+import pandas as pd
+df = pd.read_csv("sales.csv")
+##### python, one line
+print("Xin chào các bạn, chúc một ngày tốt lành!")
+##### python that reads like English
+if user is not None and name in the_list:
+    continue
+##### python with comments between
+# Đọc file dữ liệu bán hàng của năm nay
+data = open("sales.txt").read()
+# Đếm số dòng có trong file
+count = len(data.splitlines())
+##### javascript
+const total = items
+  .filter(item => item.active)
+  .reduce((sum, item) => sum + item.price, 0);
+console.log(`Tổng là ${total}`);
+##### typescript
+export interface User {
+  id: number;
+  displayName: string;
+}
+##### java
+public static void main(String[] args) {
+    System.out.println("Hello to all of you");
+}
+##### c
+#include <stdio.h>
+int main(void) { return 0; }
+##### go
+func add(a int, b int) int {
+	return a + b
+}
+##### rust
+let mut names = vec!["An", "Bình"];
+names.push("Chi");
+##### ruby
+class Order
+  belongs_to :customer
+  validates :total, presence: true
+end
+##### php
+<?php echo "Chào bạn"; ?>
+##### css
+.card {
+  color: red;
+  margin: 0 auto;
+}
+##### css without braces
+color: red;
+margin: 0 auto;
+##### html
+<div class="note">
+  <p>Đây là một đoạn văn dài nằm trong trang web.</p>
+</div>
+##### html, one line
+<p>This is the first sentence of the page.</p>
+##### sql
+SELECT name, SUM(total) AS revenue
+FROM orders
+WHERE created_at >= '2026-01-01'
+GROUP BY name
+ORDER BY revenue DESC
+##### sql, one line
+select name from users where age is not null order by name
+##### sql with comments
+-- Lấy các khách hàng đã mua trong năm nay.
+-- Bỏ qua khách hàng đã khoá tài khoản.
+SELECT * FROM customers WHERE is_locked = 0
+##### sql, only comments
+-- This query returns the customers of the year.
+-- It ignores the ones that are locked.
+##### dax
+Doanh thu năm trước =
+CALCULATE (
+    [Doanh thu],
+    SAMEPERIODLASTYEAR ( 'Date'[Date] )
+)
+##### dax, one line
+Tổng doanh thu = SUM ( Sales[Amount] )
+##### excel
+=IF(A2>100,"Đạt yêu cầu của tháng","Chưa đạt yêu cầu")
+##### shell
+brew install ffmpeg
+cd ~/Developer/project
+npm run build
+##### shell, one line
+git commit -m "Sửa lỗi đăng nhập khi mất mạng của người dùng"
+##### shell, message in English
+git commit -m "Fix the bug in the parser that broke the build"
+##### shell with a prompt
+$ echo the file is ready for you
+the file is ready for you
+##### shell with comments
+# Cài đặt các gói cần thiết
+npm install
+# Chạy chương trình ở chế độ phát triển
+npm run dev
+##### powershell
+Get-ChildItem -Path C:\Users -Recurse
+##### powershell error
+The term 'foo' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+##### json
+{
+  "title": "Báo cáo doanh thu của tháng",
+  "note": "Số liệu được cập nhật vào mỗi buổi sáng."
+}
+##### json, one line
+{"ok": true, "message": "The report is ready for you."}
+##### json lines without braces
+"title": "Báo cáo doanh thu của tháng",
+"note": "Số liệu được cập nhật vào mỗi buổi sáng."
+##### yaml
+name: Build the app
+on: push
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - run: npm test
+##### yaml with sentences
+title: Báo cáo doanh thu của tháng này
+description: Số liệu được cập nhật vào mỗi buổi sáng.
+owner: Phòng kinh doanh của công ty
+##### yaml, Vietnamese keys
+tên: Báo cáo doanh thu của tháng này
+mô_tả: Số liệu được cập nhật vào mỗi buổi sáng.
+##### yaml, folded text
+prompt: |
+  Bạn là một trợ lý viết báo cáo cho công ty.
+  Hãy trả lời ngắn gọn và đúng trọng tâm.
+##### yaml, capital keys
+Title: The report of the month
+Description: The numbers are updated in the morning.
+Owner: The sales team of the company
+##### toml
+[package]
+name = "blyp"
+description = "A small app for the menu bar"
+##### env
+APP_NAME=Blyp
+GREETING=Xin chào các bạn
+##### strings file
+"greeting" = "Xin chào các bạn";
+"farewell" = "Hẹn gặp lại bạn vào ngày mai";
+##### array of strings
+"Hãy viết câu trả lời ngắn gọn.",
+"Không dùng từ khó hiểu.",
+"Luôn kiểm tra lại số liệu."
+##### log
+2026-12-29 08:22:10 INFO Starting the server on port 8080
+2026-12-29 08:22:11 WARN The cache is empty, loading from the disk
+##### log without times
+Starting the server on port 8080
+Listening for connections from the network
+The cache is empty, loading from the disk
+##### log, Vietnamese
+Đang kết nối tới máy chủ...
+Đã tải xong dữ liệu của tháng...
+Đang lưu kết quả vào thư mục...
+##### log with levels
+[INFO] Đã kết nối tới máy chủ thành công.
+[ERROR] Không thể đọc file cấu hình của người dùng.
+##### stack trace
+Traceback (most recent call last):
+  File "main.py", line 3, in <module>
+    run()
+ValueError: the value is not in the list
+##### java stack trace
+Exception in thread "main" java.lang.NullPointerException
+	at com.example.App.run(App.java:12)
+	at com.example.App.main(App.java:5)
+##### error, one line
+fatal: not a git repository (or any of the parent directories): .git
+##### error, a full sentence
+The process cannot access the file because it is being used by another process.
+##### error, Vietnamese
+Lỗi: Không thể kết nối tới máy chủ. Vui lòng kiểm tra lại đường truyền của bạn.
+##### error, not found
+Error: Cannot find module 'express'
+##### git status
+On branch main
+Your branch is up to date with 'origin/main'.
+nothing to commit, working tree clean
+##### tool output
+Already up to date.
+##### directory tree
+app
+├── Báo cáo tháng này
+│   └── doanh thu.xlsx
+└── Ghi chú của nhóm.md
+##### directory tree, indented
+src/
+  views/
+    main page.swift
+  models/
+##### aligned table
+Tên             Doanh thu     Ghi chú
+Nguyễn Văn An   120           Đã thanh toán đủ
+Trần Thị Bình   80            Còn nợ một phần
+##### pipe table
+| Tên | Ghi chú của khách hàng |
+| --- | --- |
+| An | Đã thanh toán đủ tiền hàng. |
+##### csv
+Tên,Tuổi,Ghi chú
+Nguyễn Văn An,30,Khách hàng thân thiết của cửa hàng
+##### diff
+- The old sentence is in the report.
++ The new sentence is in the report.
+##### diff, tight
+-Câu cũ nằm trong báo cáo của tháng.
++Câu mới nằm trong báo cáo của tháng.
+##### gherkin
+Given the user is on the login page
+When the user clicks the button to log in
+Then the home page is shown to the user
+##### dockerfile
+FROM node:20
+COPY . /app
+RUN npm install
+##### makefile
+build: main.o
+	gcc -o app main.o
+##### applescript
+tell application "Finder"
+	open the folder "Reports" of the desktop
+end tell
+##### http
+GET /api/reports HTTP/1.1
+Host: example.com
+Content-Type: application/json
+##### man page
+Usage: tool [options] <file>
+  -v, --verbose   Print more about the work that is done
+  -q, --quiet     Print nothing to the screen
+##### mermaid
+graph TD
+  A[Bắt đầu quy trình] --> B[Kiểm tra số liệu của tháng]
+##### latex
+\section{Giới thiệu}
+Bài viết này trình bày kết quả của nhóm.
+##### subtitles
+1
+00:00:01,000 --> 00:00:03,000
+Xin chào các bạn, hôm nay chúng ta học bài mới.
+##### xml
+<string name="hello">Xin chào các bạn của tôi</string>
+##### requirements
+numpy
+pandas
+requests
+##### regex
+^\d{4}-\d{2}-\d{2}$
+##### prose mixed with sql
+Hãy chạy câu lệnh sau để lấy danh sách khách hàng của tháng này:
+SELECT * FROM customers WHERE month = 12;
+Sau đó gửi kết quả cho trưởng nhóm trước buổi họp chiều.
+##### prose mixed with json
+Bạn là trợ lý phân tích số liệu. Hãy trả lời theo mẫu dưới đây.
+{ "answer": "", "score": 0 }
+Không thêm lời giải thích nào khác vào câu trả lời.
+##### prose mixed with shell
+Mở Terminal rồi chạy lệnh dưới đây để cài đặt chương trình.
+npm install -g blyp
+Sau khi chạy xong, hãy khởi động lại máy của bạn.
+##### prose mixed with python
+Dưới đây là cách tính tổng doanh thu của cả năm trong một dòng.
+total = sum(revenue)
+Kết quả sẽ được in ra màn hình ngay sau đó.
+##### middle of an indented comment
+     * Creates a new pair with two streams, one of which reads and writes
+     * the encrypted data and the other of which reads and writes the text.
+     * Generally, the encrypted stream is sent to the other side.
+##### array of Chinese words
+["a1", "你是一名专业的数据分析师，请阅读下面的报告"],
+["a2", "指出三个最重要的变化，并用简单的语言写出结论"],
+##### message of a tool
+You have 111 outdated formulae and 6 outdated casks installed.
+##### message of a tool, help
+Run 'docker COMMAND --help' for more information on a command.
+##### test log
+Test suite 'LayoutTests' started on 'My Mac'
+Test case 'LayoutTests.testTheWidth()' passed on 'My Mac' (0.025 seconds)
+Test case 'LayoutTests.testTheHeight()' passed on 'My Mac' (0.032 seconds)
+##### build log
+SwiftCompile normal arm64 Compiling Report.swift (in target 'App' from project 'App')
+SwiftCompile normal arm64 Compiling Layout.swift (in target 'App' from project 'App')
+##### compiler warning
+/Users/me/app/Report.swift:23:42: warning: the value of this property is never used in the code

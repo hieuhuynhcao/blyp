@@ -126,6 +126,10 @@ nonisolated enum Markdown {
 
     private static let escapable: Set<Character> = ["\\", "*", "`", "[", "|", "#", ">", "-", "+", "•", ".", ")", "<"]
 
+    static func unescaping(_ text: String) -> String {
+        text.replacing(/\\(.)/) { match in match.1.first.map(escapable.contains) == true ? String(match.1) : String(match.0) }
+    }
+
     static func escaping(_ text: String, inStyle: Bool = false) -> String {
         let characters = Array(text)
         let mayHoldLink = text.contains("](")

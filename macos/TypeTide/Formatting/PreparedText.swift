@@ -81,7 +81,16 @@ nonisolated struct PreparedText: Sendable {
     init(text: String, joinsLines: Bool = true, isWord: @escaping (String) -> Bool = { _ in false }) {
         var placeholders = Placeholders(avoiding: text)
         var masked = text.replacingOccurrences(of: "\r\n", with: "\n")
-        masked = masked.replacing(/(?m)^[ \t]*(`{3,})[^`\n]*\n(?:[\s\S]*?\n)?[ \t]*\1[ \t]*$/) { placeholders.token(for: String($0.0)) }
+        // Prose in a fence waits behind this character until the footnotes are found: it isn't a page of a document.
+        let opened = Character("\u{10FFF0}"), fixed = Character("\u{10FFF1}")
+        var prose: [String] = []
+        masked = masked.replacing(/(?m)^[ \t]*(`{3,})([^`\n]*)\n(?:([\s\S]*?)\n)?[ \t]*\1[ \t]*$/) { match in
+            if joinsLines, let code = match.3, CodeProse.isProse(String(code), language: match.2.trimmingCharacters(in: .whitespaces)) {
+                prose.append(code.split(separator: "\n", omittingEmptySubsequences: false).map { String(fixed) + $0 }.joined(separator: "\n"))
+                return String(opened)
+            }
+            return placeholders.token(for: String(match.0))
+        }
         masked = masked.replacing(/`[^`\n]+`/) { placeholders.token(for: String($0.0)) }
         var notes: [String] = []
         if joinsLines {
@@ -91,8 +100,12 @@ nonisolated struct PreparedText: Sendable {
             }
         }
         noteTokens = notes
+        for text in prose {
+            guard let place = masked.firstIndex(of: opened) else { break }
+            masked.replaceSubrange(place...place, with: text.replacing(/`[^`\n]+`/) { placeholders.token(for: String($0.0)) })
+        }
         masked = Self.maskURLs(masked) { placeholders.token(for: $0) }
-        var lines = Self.lines(masked)
+        var lines = Self.lines(masked, fixed: fixed)
         if joinsLines { lines = Self.joiningWrappedLines(lines, placeholders, notes, isWord) }
         self.joinsLines = joinsLines
         content = .lines(lines)
@@ -102,7 +115,7 @@ nonisolated struct PreparedText: Sendable {
 
     init(document: RichDocument) {
         var placeholders = Placeholders(avoiding: document.plainText)
-        func mask(_ spans: [RichDocument.Span]) -> [RichDocument.Span] {
+        func mask(_ spans: [RichDocument.Span], isLiteral: Bool = false) -> [RichDocument.Span] {
             spans.map { span in
                 var span = span
                 // The token carries the Markdown for the code, so the span itself is plain.
@@ -110,6 +123,12 @@ nonisolated struct PreparedText: Sendable {
                     span.text = placeholders.token(for: Markdown.inline([.init(text: span.text, code: true)]))
                     span.code = false
                 } else {
+                    if isLiteral {
+                        // As tokens, these can't come back as code or a heading.
+                        span.text = span.text.replacing(/`[^`\n]+`|(?m:^#{1,6}(?= ))/) { match in
+                            placeholders.token(for: match.0.first == "#" ? "\\" + match.0 : Markdown.escaping(String(match.0)))
+                        }
+                    }
                     span.text = Self.maskURLs(span.text) { placeholders.token(for: Markdown.escaping($0)) }
                 }
                 return span
@@ -139,7 +158,7 @@ nonisolated struct PreparedText: Sendable {
             case .table(let rows):
                 masked.blocks[index].kind = .table(rows.map { $0.map { maskLinks(mask($0)) } })
             default:
-                masked.blocks[index].spans = maskLinks(mask(masked.blocks[index].spans))
+                masked.blocks[index].spans = maskLinks(mask(masked.blocks[index].spans, isLiteral: masked.blocks[index].isLiteral))
             }
         }
         content = .blocks(masked)
@@ -159,11 +178,15 @@ nonisolated struct PreparedText: Sendable {
         }
     }
 
-    private static func lines(_ text: String) -> [TextLine] {
+    /// Lines that start with `fixed` are marked so.
+    private static func lines(_ text: String, fixed: Character? = nil) -> [TextLine] {
         var result: [TextLine] = [], blanks = 0
-        for line in text.components(separatedBy: "\n") {
+        for var line in text.components(separatedBy: "\n") {
+            let isFixed = fixed != nil && line.first == fixed
+            if isFixed { line.removeFirst() }
             if line.allSatisfy(\.isWhitespace) { blanks += 1; continue }
             result.append(TextLine(parsing: line, blankLinesBefore: result.isEmpty ? 0 : blanks))
+            result[result.count - 1].isFixed = isFixed
             blanks = 0
         }
         return result
@@ -177,6 +200,7 @@ nonisolated struct PreparedText: Sendable {
         let hyphenation = Hyphenation(source: lines, isWord: isWord)
         var result: [TextLine] = []
         for (index, line) in lines.enumerated() {
+            if line.isFixed || result.last?.isFixed == true { result.append(line); continue }
             if result.last?.text.last == Hyphenation.softHyphen {
                 // Only ever visible where a line broke.
                 result[result.count - 1].text.removeLast()
@@ -219,9 +243,47 @@ nonisolated struct PreparedText: Sendable {
         case .lines(let lines): lines.map(\.text)
         case .blocks(let document):
             document.blocks.flatMap { block in
-                if case .table(let rows) = block.kind { rows.joined().map(Markdown.inline) } else { [Markdown.inline(block.spans)] }
+                if case .table(let rows) = block.kind { rows.joined().map(Markdown.inline) }
+                else if block.isLiteral { literalUnits(block) }
+                else { [Markdown.inline(block.spans)] }
             }
         }
+    }
+
+    /// The lines of a literal block as they are, except that a sentence over several lines stays whole.
+    private static func literalUnits(_ block: RichDocument.Block) -> [String] {
+        block.spans.map(\.text).joined().components(separatedBy: "\n").reduce(into: []) { units, line in
+            if let last = units.last?.components(separatedBy: "\n").last, last.count >= 40, let end = last.last,
+               end.isLetter || end == ",", line.first?.isLowercase == true {
+                units[units.count - 1] += "\n" + line
+            } else {
+                units.append(line)
+            }
+        }
+    }
+
+    /// The units of a reply with the same blocks as the source; nil when a literal block lost or gained a line.
+    private static func units(_ reply: Content, like source: Content) -> [String]? {
+        guard case .blocks(let reply) = reply, case .blocks(let source) = source else { return units(reply) }
+        var result: [String] = []
+        for (block, original) in zip(reply.blocks, source.blocks) {
+            guard original.isLiteral else { result += units(.blocks(RichDocument(blocks: [block]))); continue }
+            var lines = Markdown.unescaping(Markdown.inline(block.spans)).components(separatedBy: "\n")[...]
+            let counts = literalUnits(original).map { $0.components(separatedBy: "\n").count }
+            guard lines.count == counts.reduce(0, +) else { return nil }
+            for count in counts {
+                result.append(lines.prefix(count).joined(separator: "\n"))
+                lines = lines.dropFirst(count)
+            }
+        }
+        return result
+    }
+
+    private var hasLiteralBlocks: Bool { if case .blocks(let document) = content { document.blocks.contains(where: \.isLiteral) } else { false } }
+
+    private func isLiteral(_ unit: String) -> Bool {
+        guard case .blocks(let document) = content else { return false }
+        return document.blocks.contains { $0.isLiteral && Self.literalUnits($0).contains(unit) }
     }
 
     /// The source's layout around translated units, with code and URLs back in place.
@@ -239,6 +301,10 @@ nonisolated struct PreparedText: Sendable {
                 guard !remaining.isEmpty else { break }
                 if case .table(let rows) = block.kind {
                     block.kind = .table(rows.map { $0.map { _ in Markdown.spans(remaining.popFirst() ?? "") } })
+                } else if block.isLiteral {
+                    let count = Self.literalUnits(block).count
+                    block.spans = [.init(text: remaining.prefix(count).joined(separator: "\n"))]
+                    remaining = remaining.dropFirst(count)
                 } else {
                     block.spans = Markdown.spans(remaining.removeFirst())
                 }
@@ -260,10 +326,10 @@ nonisolated struct PreparedText: Sendable {
         let expected = Self.shape(content), found = Self.shape(parsed)
         guard placeholders.tokens(in: withoutNotes(reply)).sorted() == placeholders.tokens(in: withoutNotes(request)).sorted() else { return nil }
         // A single paragraph has no structure to lose.
-        if expected == ["text"] { return placeholders.restore(attachingNotes(to: reply, of: request)) }
+        if expected == ["text"], !hasLiteralBlocks { return placeholders.restore(attachingNotes(to: reply, of: request)) }
         guard found.starts(with: expected), allowsNotes || found.count == expected.count else { return nil }
 
-        let units = Self.units(parsed)
+        guard let units = Self.units(parsed, like: content) else { return nil }
         let count = self.units.count
         let translation = compose(zip(units, self.units).map { attachingNotes(to: $0, of: $1) })
         guard found.count > expected.count else { return translation }
@@ -330,13 +396,13 @@ nonisolated struct PreparedText: Sendable {
         // Engines add blank lines of their own; inside one block they would split it.
         text = text.replacing(/\s*\n\s*/, with: unit.contains("\n") ? "\n" : " ")
         if !TextLine(parsing: unit).hasMarker { text = TextLine(parsing: text).text }
-        if isMarkdown, Self.emphasisCount(text) != Self.emphasisCount(unit) { text = Self.withoutEmphasis(text) }
+        if isMarkdown, !isLiteral(unit), Self.emphasisCount(text) != Self.emphasisCount(unit) { text = Self.withoutEmphasis(text) }
         return placeholders.tokens(in: text).sorted() == placeholders.tokens(in: unit).sorted() ? text : nil
     }
 
     /// The text between placeholders, for engines that won't keep them. Links become plain text.
     func segments(_ unit: String) -> [(text: String, isPlaceholder: Bool)] {
-        let text = isMarkdown ? Self.withoutEmphasis(unit.replacing(/\[([^\]]*)\]\(⟦\s*\d+\s*⟧\)/) { String($0.1) }) : unit
+        let text = isMarkdown && !isLiteral(unit) ? Self.withoutEmphasis(unit.replacing(/\[([^\]]*)\]\(⟦\s*\d+\s*⟧\)/) { String($0.1) }) : unit
         var result: [(String, Bool)] = [], start = text.startIndex
         for match in text.matches(of: /⟦\s*\d+\s*⟧/) {
             if start < match.range.lowerBound { result.append((String(text[start..<match.range.lowerBound]), false)) }

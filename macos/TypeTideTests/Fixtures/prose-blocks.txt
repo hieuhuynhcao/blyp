@@ -1,0 +1,121 @@
+##### vi prompt
+Bạn là trợ lý phân tích dữ liệu cho phòng kinh doanh.
+
+Nhiệm vụ:
+1. Đọc báo cáo doanh thu của tháng 12.
+2. So sánh với tháng trước và nêu ba điểm khác biệt lớn nhất.
+3. Viết kết luận không quá 100 từ.
+
+Yêu cầu:
+- Dùng câu ngắn, dễ hiểu.
+- Không tự bịa số liệu.
+- Nếu thiếu dữ liệu thì hỏi lại.
+##### vi prompt with markdown signs
+# Vai trò
+Bạn là **biên tập viên** của một tạp chí khoa học.
+
+# Cách làm
+Đọc kỹ bài viết, sau đó sửa lỗi chính tả và *giữ nguyên* giọng văn của tác giả.
+Không đổi tên_biến và các con số trong bài.
+##### vi sentence with names in it
+Sửa lỗi trong file TranslationTextView.swift, bắt đầu từ commit 12e82e9 trên nhánh release-1.0.5.
+Chạy `git status` trước khi làm, và xem hướng dẫn ở https://example.com/docs/setup.html để biết thêm.
+Khi xong thì chạy toàn bộ test rồi báo lại kết quả cho tôi.
+##### vi nested list
+Chuẩn bị cho buổi họp tuần sau:
+1. Gửi tài liệu cho cả nhóm trước thứ Hai.
+   - Bản tóm tắt dài một trang
+   - Bảng số liệu của quý này
+2. Đặt phòng họp cho tám người.
+3. Mời thêm bạn Lan ở phòng kế toán.
+##### vi email
+Chào chị Hoa,
+
+Em gửi chị bản kế hoạch cho tháng tới. Chị xem giúp em phần chi phí ở trang 2 nhé.
+Nếu cần sửa gì, chị báo em trước chiều thứ Năm.
+
+Em cảm ơn chị,
+Minh
+##### vi note, one sentence
+Nhớ gọi cho khách hàng vào sáng mai để xác nhận lại lịch giao hàng.
+##### vi quote
+Tóm tắt ý kiến của khách hàng dưới đây thành hai câu:
+> Giao hàng chậm hơn dự kiến ba ngày.
+> Nhân viên hỗ trợ rất nhiệt tình.
+Giữ giọng văn trung lập, không thêm nhận xét riêng.
+##### vi bullets only
+- Mua cà phê cho cả phòng
+- Trả sách cho thư viện
+- Đặt vé tàu về quê dịp Tết
+##### vi plus bullets
+- Kiểm tra lại số liệu của tháng này.
+  + Đối chiếu với báo cáo của kế toán.
+  + Ghi lại các dòng bị lệch.
+- Gửi kết quả cho trưởng nhóm.
+##### en prompt
+You are a careful editor for a science magazine.
+
+Read the article below and do the following:
+1. Fix the spelling and grammar of the text.
+2. Keep the voice of the author.
+3. List the three changes that matter most.
+
+Do not add facts that are not in the article.
+##### en email
+Hi Anna,
+
+Thank you for the notes on the draft. I have updated the second part and moved the table to the end.
+Could you look at it before the meeting on Friday?
+
+Best regards,
+Tom
+##### en note
+The room on the second floor is closed until Monday. Please use the one next to the kitchen for all of the meetings this week.
+##### en wrapped
+This letter is to let you know that the library will be closed for the
+whole of next week while the roof is repaired. Books that are due in that
+time can be returned the week after, and there will be no fee for the delay.
+##### en list
+- Write in short sentences that a child can read.
+- Explain the hard words in the text.
+- End with a question for the reader.
+##### en paragraphs
+A good summary is shorter than the text and says what matters to the reader.
+
+It leaves out the examples, unless one of them is the point of the text.
+##### en sentence with names in it
+Open the file Report.swift and move the helper to the end of it. The change should go on top of commit a40d310, and the tests in PopupTests must still pass.
+##### en rules
+Rules for the answer:
+1. Use the words of the customer where you can.
+2. Never promise a date to the customer.
+3. Ask for the order number if it is missing.
+##### zh prompt
+你是一名专业的数据分析师。
+请阅读下面的报告，并完成以下任务：
+1. 总结报告的主要内容。
+2. 指出三个最重要的变化。
+3. 用简单的语言写出结论。
+##### zh note
+明天上午九点在二楼会议室开会，请大家提前准备好本月的销售数据。
+##### zh list
+- 每天早上检查邮件。
+- 下午整理客户的反馈。
+- 下班前更新项目进度。
+##### ja prompt
+あなたは経験豊富な編集者です。
+次の文章を読んで、以下の作業をしてください。
+1. 誤字を直してください。
+2. 文章を短くまとめてください。
+3. 専門用語には説明を付けてください。
+##### ja email
+田中様
+
+お世話になっております。先日の会議の資料をお送りします。
+ご確認のほど、よろしくお願いいたします。
+##### ja note
+来週の月曜日は図書館が休みなので、本は火曜日に返してください。
+##### mixed vi and en words
+Hãy viết một email marketing cho sản phẩm mới của công ty.
+Dùng tone thân thiện, có call to action ở cuối, và giữ subject dưới 50 ký tự.
+Gửi cho mình hai phiên bản để A/B test.

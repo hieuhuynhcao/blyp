@@ -85,7 +85,7 @@ nonisolated struct LineWrapping {
         if block.count >= 3, endsWithNumber * 2 > block.count { return true }
         return block.contains { index in
             let line = originals[index]
-            return line.contains("\n") || line.contains("\t")   // a fenced code block, table cells
+            return lines[index].isFixed || line.contains("\n") || line.contains("\t")   // a fenced code block, table cells
                 || line.contains(/\.{4,}|(?:\. ){3,}|…{2,}/)
                 // Code
                 || line.contains(/[{}]$|^[}{]|\);$|=>|->|==|!=|&&|\|\||:=|<\/|\/>|\w\(\)/)

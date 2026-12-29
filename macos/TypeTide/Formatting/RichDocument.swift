@@ -31,6 +31,8 @@ nonisolated struct RichDocument: Equatable, Sendable {
         /// A "\n" inside is a line break within the block.
         var spans: [Span] = []
         var quote = 0
+        /// "*", "`" and "#" are plain characters here, also in a translation that forgets to escape them.
+        var isLiteral = false
 
         var isItem: Bool { if case .item = kind { true } else { false } }
     }
@@ -175,6 +177,8 @@ nonisolated struct RichDocument: Equatable, Sendable {
 /// One line of plain text: indentation and marker are layout, the rest is translated.
 nonisolated struct TextLine: Equatable, Sendable {
     var blankLinesBefore = 0
+    /// Never joined with a line next to it.
+    var isFixed = false
     var prefix: String
     var text: String
 

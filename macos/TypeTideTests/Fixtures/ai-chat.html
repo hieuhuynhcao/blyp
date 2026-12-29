@@ -1,0 +1,16 @@
+<meta charset='utf-8'><h2 data-start="0" data-end="29" style="font-weight: 600;">Prompt viết báo cáo tháng</h2><p data-start="31">Bạn có thể dán đoạn sau vào cuộc trò chuyện mới:</p><pre class="overflow-visible!" data-start="80"><div class="contain-inline-size rounded-2xl relative"><div class="overflow-y-auto p-4" dir="ltr"><code class="whitespace-pre!"><span><span>Bạn là trợ lý phân tích số liệu cho một chuỗi cửa hàng sách.
+
+Hãy đọc bảng doanh thu tôi gửi và viết **báo cáo** ngắn cho trưởng phòng.
+
+Yêu cầu:
+1. Nêu ba cửa hàng có doanh thu cao nhất.
+2. Giải thích vì sao tháng này giảm so với tháng trước.
+   - Chỉ dùng số liệu có trong bảng doanh_thu.
+   - Ghi rõ nguồn, ví dụ https://example.com/bao_cao*thang.html.
+3. Đề xuất hai việc nên làm trong tháng tới.
+
+Không thêm lời chào ở đầu báo cáo.
+</span></span></code></div></div></pre><p data-start="700">Sau đó chạy lệnh này:</p><pre data-start="720"><div dir="ltr"><code class="whitespace-pre! language-python"><span><span class="hljs-comment"># Đọc bảng doanh thu của tháng này</span>
+<span class="hljs-keyword">import</span> pandas <span class="hljs-keyword">as</span> pd
+df = pd.read_csv(<span class="hljs-string">"doanh_thu.csv"</span>)
+</span></code></div></pre>
