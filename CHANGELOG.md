@@ -9,6 +9,8 @@
 - **Chọn màu nút B:** 7 kiểu trong Cài đặt → Giao diện: Tím Blyp (mặc định), San hô, Cực tím, Hoàng hôn, Vịnh xanh, Bạc hà, Chanh vàng. Chỉ nút B đổi màu, phần còn lại của app vẫn dùng màu tím.
 - **Sáng, Tối hoặc Theo hệ thống:** chọn ở đầu trang Giao diện, áp dụng cho bảng dịch, Cài đặt và menu của Blyp. Đổi lúc bảng đang mở thì chỉ màu thay đổi, Blyp không dịch lại. Biểu tượng trên thanh menu vẫn theo màu thanh menu của macOS.
 - **Số chú thích trong PDF:** "technique⁹" copy ra thành "technique9" nay hiện số nhỏ ở trên và không còn làm câu bị ngắt đôi. Có tác dụng với Apple Translation, Ollama và LLM trên cloud, khi đọc chữ không sửa được. Chỗ nào không chắc là chú thích thì Blyp giữ nguyên như bản gốc.
+- Văn xuôi nằm trong khung code, như prompt trong chat AI, nay được dịch. Code thật vẫn giữ nguyên.
+- Sửa lỗi dòng đầu của bản dịch đôi khi nằm sát mép trên khi bảng vừa mở.
 
 ## 1.0.4
 
