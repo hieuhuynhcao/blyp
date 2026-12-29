@@ -49,6 +49,8 @@ enum Theme {
         static let warningHeight: CGFloat = 60
         static let textInset = NSSize(width: 12, height: 10)
         static let iconSize: CGFloat = 32
+        /// Room for the floating icon to grow while hovering.
+        static let iconMargin: CGFloat = 2
 
         static let motion: TimeInterval = 0.2
         static let translatingBorderWidth: CGFloat = 2.5

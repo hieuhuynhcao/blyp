@@ -271,7 +271,6 @@ nonisolated enum Vietnamese {
         "Solid": "Đục",
         "The range keeps text readable on any background. Reduce Transparency and Increase Contrast in System Settings always make it solid.":
             "Mức chỉnh được giới hạn để chữ luôn đọc rõ trên mọi nền. Nếu bật Giảm độ trong suốt hoặc Tăng độ tương phản trong Cài đặt hệ thống, nền luôn đục.",
-        "Also applies to the floating icon": "Áp dụng cho cả icon nổi",
         "Translation window": "Bảng dịch",
         "Text size: %@ pt": "Cỡ chữ: %@ pt",
         "Window size is the one you dragged": "Bảng dùng kích thước bạn đã kéo",

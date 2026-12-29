@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `--demo short|long|sequence|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|icon|prompts|llms --backdrop white|black|colors [--dark] [--pinned]`
+/// Development only: `--demo short|long|sequence|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|icon|prompts|llms --backdrop white|black|purple|colors|pdf [--dark] [--pinned]`
 /// shows the real popup over its own backdrop window, for screenshots.
 @MainActor
 enum PopupDemo {
@@ -144,6 +144,12 @@ enum PopupDemo {
         var body: some View {
             switch kind {
             case "black": Color.black
+            case "purple": Theme.accent
+            case "pdf":
+                Text(String(repeating: "The proposed technique reduces the number of queries that each analyst has to write by hand. "
+                    + "We compare it with three earlier systems on the same workload. ", count: 14))
+                    .font(.custom("Times New Roman", size: 13)).foregroundStyle(.black).multilineTextAlignment(.leading)
+                    .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).background(.white)
             case "pink": Color(red: 0.98, green: 0.89, blue: 0.87)
             case "colors":
                 ZStack {

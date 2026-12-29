@@ -25,8 +25,7 @@ struct AppearanceSettingsView: View {
                 }
                 SettingsNote(text: tr("The range keeps text readable on any background. Reduce Transparency and Increase Contrast in System Settings always make it solid."))
             } header: {
-                SettingsSectionHeader(symbol: "circle.lefthalf.filled", color: .indigo,
-                                      title: tr("Translation window"), subtitle: tr("Also applies to the floating icon"))
+                SettingsSectionHeader(symbol: "circle.lefthalf.filled", color: .indigo, title: tr("Translation window"))
             }
 
             Section {
