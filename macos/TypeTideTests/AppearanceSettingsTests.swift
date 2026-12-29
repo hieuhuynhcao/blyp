@@ -9,12 +9,22 @@ final class AppearanceSettingsTests: XCTestCase {
     private var store: UserDefaults!
     private var window: NSWindow?
 
-    override func setUp() async throws { store = try XCTUnwrap(UserDefaults(suiteName: suite)) }
+    override func setUp() async throws {
+        store = try XCTUnwrap(UserDefaults(suiteName: suite))
+        setAccessibility(true)
+    }
     override func tearDown() async throws {
         window?.close()
+        setAccessibility(false)
         store.removePersistentDomain(forName: suite)
         AppLanguage.override = nil
         NSApp.appearance = nil
+    }
+
+    /// SwiftUI builds its accessibility tree only once something asks for it. VoiceOver sets this attribute;
+    /// on a CI machine nothing does, and the page would look empty. It only concerns this process.
+    private func setAccessibility(_ isOn: Bool) {
+        NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: NSNumber(value: isOn), with: "AXEnhancedUserInterface")
     }
 
     private func open() async throws -> NSView {
@@ -24,7 +34,13 @@ final class AppearanceSettingsTests: XCTestCase {
         window.orderFrontRegardless()
         self.window = window
         try await Task.sleep(for: .milliseconds(300))
-        return try XCTUnwrap(window.contentView)
+        let page = try XCTUnwrap(window.contentView)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !elements(page).contains(where: { $0.accessibilityRole?() == .button }), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(elements(page).contains { $0.accessibilityRole?() == .button }, "the page has no accessibility tree")
+        return page
     }
 
     /// What VoiceOver gets. SwiftUI's elements answer these messages without declaring the protocol.
@@ -84,6 +100,8 @@ final class AppearanceSettingsTests: XCTestCase {
         window?.close()
         store.set("icon", forKey: AppSettings.Keys.selectionTrigger)
         let on = try await open()
+        // An empty tree has no note either.
+        XCTAssertEqual(try styleButtons(on).count, FloatingButtonStyle.allCases.count)
         XCTAssertFalse(hasNote(on))
     }
 
