@@ -28,6 +28,14 @@ struct TranslationTextView: NSViewRepresentable {
 
         // NSTextView ends a resize with the first character against the edge, which
         // scrolls the top inset away. Stay at the very top if we were there.
+        // Not only a drag resizes it: with a mouse, macOS shows a scroller that takes room from the text.
+        override func setFrameSize(_ newSize: NSSize) {
+            let clip = enclosingScrollView?.contentView
+            let isAtTop = clip.map { $0.bounds.minY <= 0 } ?? false
+            super.setFrameSize(newSize)
+            if isAtTop, let clip, clip.bounds.minY > 0 { clip.scroll(to: .zero) }
+        }
+
         private var wasAtTop = false
 
         /// Copies without the popup's text color, which would be white in dark mode.
