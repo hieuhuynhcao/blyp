@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `--demo short|long|sequence|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|notes|icon|prompts|llms --backdrop white|black|purple|colors|pdf [--dark|--system] [--switch] [--pinned]`
+/// Development only: `--demo short|long|sequence|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|notes|icon|prompts|llms|appearance --backdrop white|black|purple|colors|pdf [--dark|--system] [--switch] [--pinned]`
 /// shows the real popup over its own backdrop window, for screenshots.
 @MainActor
 enum PopupDemo {
@@ -30,11 +30,17 @@ enum PopupDemo {
             }
         }
 
-        if state == "prompts" || state == "llms" {
+        if ["prompts", "llms", "appearance"].contains(state) {
             let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 620, height: 760),
                                   styleMask: .titled, backing: .buffered, defer: false)
             window.level = .floating
-            window.contentView = state == "llms" ? NSHostingView(rootView: LLMSettingsView()) : NSHostingView(rootView: PromptsSettingsView())
+            // Never the user's own settings.
+            let store = UserDefaults(suiteName: "com.hansel.blyp.demo") ?? .standard
+            window.contentView = switch state {
+            case "llms": NSHostingView(rootView: LLMSettingsView())
+            case "appearance": NSHostingView(rootView: AppearanceSettingsView().defaultAppStorage(store))
+            default: NSHostingView(rootView: PromptsSettingsView())
+            }
             window.orderFrontRegardless()
             backdrop = window
             let top = (NSScreen.screens.first?.frame.maxY ?? 0) - window.frame.maxY

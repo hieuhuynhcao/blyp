@@ -6,6 +6,12 @@ enum FloatingButtonStyle: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The style `steps` to the right, staying in the row.
+    func next(_ steps: Int) -> Self {
+        let all = Self.allCases
+        return all[min(max(all.firstIndex(of: self)! + steps, 0), all.count - 1)]
+    }
+
     var displayName: String {
         switch self {
         case .blyp: tr("Blyp Purple")
