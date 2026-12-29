@@ -17,11 +17,18 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: XCTest (unsigned)
+        id: tests
         run: |
           xcodebuild -project macos/TypeTide.xcodeproj -scheme TypeTide \
             -configuration Debug -destination 'platform=macOS' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= test
+
+      - name: Failed tests, with file, line and message
+        if: failure() && steps.tests.outcome == 'failure'
+        run: |
+          result=$(ls -td "$RUNNER_TEMP"/DerivedData/Logs/Test/*.xcresult | head -1)
+          ./macos/scripts/print-test-failures.sh "$result"
 
       - name: Static analysis
         run: |
