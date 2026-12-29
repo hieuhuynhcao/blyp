@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `--demo short|long|sequence|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|notes|icon|prompts|llms --backdrop white|black|purple|colors|pdf [--dark] [--pinned]`
+/// Development only: `--demo short|long|sequence|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|notes|icon|prompts|llms --backdrop white|black|purple|colors|pdf [--dark|--system] [--switch] [--pinned]`
 /// shows the real popup over its own backdrop window, for screenshots.
 @MainActor
 enum PopupDemo {
@@ -14,7 +14,21 @@ enum PopupDemo {
             arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
         }
         guard let state = value("--demo") else { return }
-        NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
+        let isDark = arguments.contains("--dark")
+        (arguments.contains("--system") ? AppAppearance.system : isDark ? .dark : .light).apply()
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard let bar = NSApp.windows.first(where: { $0.className.contains("StatusBar") }), let screen = NSScreen.screens.first else { return }
+            print("MENUBAR \(Int(bar.frame.minX)),\(Int(screen.frame.maxY - bar.frame.maxY)),\(Int(bar.frame.width)),\(Int(bar.frame.height))")
+            fflush(stdout)
+        }
+        // To see an open popup change.
+        if arguments.contains("--switch") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                (isDark ? AppAppearance.light : .dark).apply()
+            }
+        }
 
         if state == "prompts" || state == "llms" {
             let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 620, height: 760),

@@ -497,10 +497,8 @@ private struct PopupSheetBackground: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let solid = reduceTransparency || contrast == .increased
-        let range = Theme.Popup.sheetOpacities
         Color(nsColor: Theme.Popup.sheet)
-            .opacity(solid ? 1 : min(max(opacity, range.lowerBound), range.upperBound))
+            .opacity(Theme.Popup.sheetOpacity(opacity, isSolid: reduceTransparency || contrast == .increased))
     }
 }
 

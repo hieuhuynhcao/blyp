@@ -62,6 +62,11 @@ enum Theme {
         static let sheetOpacities: ClosedRange<Double> = 0.72...1
         static let defaultSheetOpacity = 0.88
 
+        /// Solid for Reduce Transparency and Increase Contrast.
+        static func sheetOpacity(_ chosen: Double, isSolid: Bool) -> Double {
+            isSolid ? 1 : min(max(chosen, sheetOpacities.lowerBound), sheetOpacities.upperBound)
+        }
+
         // Opaque colors, so contrast depends only on the sheet opacity.
         static let sheet = dynamic(light: 1, dark: 0.11)
         static let text = dynamic(light: 0.1, dark: 0.95)

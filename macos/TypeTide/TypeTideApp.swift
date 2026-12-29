@@ -132,12 +132,13 @@ enum MainMenu {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
-    private let statusMenu = NSMenu()
+    let statusMenu = NSMenu()
 
     private var launchedAt = Date.now
     private var lastQuitOfAnotherApp = Date.distantPast
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        AppAppearance.applyChoice()
         NSApp.setActivationPolicy(AppSettings.showsInDock ? .regular : .accessory)
         NSApp.mainMenu = MainMenu.make()
     }
