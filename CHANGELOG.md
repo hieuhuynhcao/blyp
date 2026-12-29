@@ -5,7 +5,9 @@
 - **Ghim bảng dịch:** bấm nút ghim ở đầu bảng để cố định vị trí và cỡ. Mọi lần dịch sau đều hiện đúng chỗ đó, kể cả sau khi đóng bảng hoặc mở lại Blyp. Kéo hoặc đổi cỡ bảng thì chỗ ghim đổi theo. Bấm lần nữa để bảng lại hiện gần chỗ bôi đen. Nút này khác nút Ghim đã bỏ ở 1.0.3, vốn chỉ giữ cho bảng không tự đóng.
 - Khi đang ghim, dịch đoạn mới sẽ thay nội dung ngay trong bảng, không nháy. Bảng giữ nguyên cỡ, chữ dài thì cuộn.
 - Có nhiều màn hình, Blyp nhớ chỗ ghim theo màn hình. Rút màn hình đó ra thì bảng tạm sang màn hình còn lại, cắm lại thì về chỗ cũ.
-- **Nút B nổi bật hơn:** nền tím đặc và viền trắng, dễ thấy trên mọi nền. Nút không tự ẩn khi bạn đang rê chuột trên nó.
+- **Nút B nổi bật hơn:** nền màu đặc và viền trắng, dễ thấy trên mọi nền. Nút không tự ẩn khi bạn đang rê chuột trên nó.
+- **Chọn màu nút B:** 7 kiểu trong Cài đặt → Giao diện: Tím Blyp (mặc định), San hô, Cực tím, Hoàng hôn, Vịnh xanh, Bạc hà, Chanh vàng. Chỉ nút B đổi màu, phần còn lại của app vẫn dùng màu tím.
+- **Sáng, Tối hoặc Theo hệ thống:** chọn ở đầu trang Giao diện, áp dụng cho bảng dịch, Cài đặt và menu của Blyp. Đổi lúc bảng đang mở thì chỉ màu thay đổi, Blyp không dịch lại. Biểu tượng trên thanh menu vẫn theo màu thanh menu của macOS.
 - **Số chú thích trong PDF:** "technique⁹" copy ra thành "technique9" nay hiện số nhỏ ở trên và không còn làm câu bị ngắt đôi. Có tác dụng với Apple Translation, Ollama và LLM trên cloud, khi đọc chữ không sửa được. Chỗ nào không chắc là chú thích thì Blyp giữ nguyên như bản gốc.
 
 ## 1.0.4

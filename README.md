@@ -8,7 +8,7 @@
 - **⌥D để đọc:** bôi đen chữ, bản dịch hiện ngay bên cạnh.
 - **⌥R để viết:** viết bằng tiếng của bạn, Blyp thay bằng bản dịch ngay tại chỗ.
 
-Thích dùng chuột hơn? Bật icon nổi để bấm dịch ngay sau khi bôi đen.
+Thích dùng chuột hơn? Bật icon nổi để bấm dịch ngay sau khi bôi đen, và chọn một trong 7 màu cho nút.
 
 ## Vì sao chọn Blyp
 
@@ -36,7 +36,7 @@ Thích dùng chuột hơn? Bật icon nổi để bấm dịch ngay sau khi bôi
 ## Và còn nữa
 
 - 11 ngôn ngữ: Việt, Anh, Trung, Hindi, Tây Ban Nha, Pháp, Ả Rập, Bengal, Nga, Bồ Đào Nha, Indonesia. Riêng tiếng Bengal cần dùng LLM.
-- Giao diện tiếng Việt và tiếng Anh.
+- Giao diện tiếng Việt và tiếng Anh; sáng, tối hoặc theo hệ thống.
 - Theo dõi số token và chi phí ước tính của từng LLM cloud.
 - Báo khi có bản mới, tắt được bất cứ lúc nào. Mỗi ngày Blyp chỉ hỏi GitHub số phiên bản mới nhất một lần, không gửi nội dung bạn dịch.
 
