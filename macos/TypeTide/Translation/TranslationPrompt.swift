@@ -22,13 +22,16 @@ enum TranslationPrompt {
         - Copy everything else exactly as it is in the text: abbreviations (SQL, NL, LLM), code, identifiers, units (km2), chemical formulas (SO4), percentiles (p99), quarters (Q3), variables that lost nothing, and names of people, products, models, data sets, files, tables, groups or queries. If you aren't sure, copy it unchanged.
         """
 
-    static func formatRules(isMarkdown: Bool, hasPlaceholders: Bool) -> String? {
+    static func formatRules(isMarkdown: Bool, hasPlaceholders: Bool, noteTokens: [String] = []) -> String? {
         var rules: [String] = []
         if isMarkdown {
             rules.append("- The text is Markdown. Keep its structure exactly: the same headings, list items and nesting, quotes, table rows and columns, blank lines, **bold**, *italic* and [links](...). Translate only the words.")
         }
         if hasPlaceholders {
             rules.append("- Codes such as ⟦1⟧ stand for code or links. Copy each one unchanged, exactly once, to the matching place.")
+        }
+        if !noteTokens.isEmpty {
+            rules.append("- \(noteTokens.joined(separator: ", ")): each is a footnote number, not a word. Translate the sentence as if it weren't there, as one sentence, and put it right after the translation of the word or clause it follows.")
         }
         return rules.isEmpty ? nil : rules.joined(separator: "\n")
     }

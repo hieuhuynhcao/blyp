@@ -11,7 +11,7 @@ nonisolated struct LineWrapping {
 
     init(_ lines: [TextLine], placeholders: Placeholders) {
         self.lines = lines
-        originals = lines.map { placeholders.restore($0.prefix + $0.text).trimmingCharacters(in: .whitespaces) }
+        originals = lines.map { FootnoteMarks.removing(from: placeholders.restore($0.prefix + $0.text)).trimmingCharacters(in: .whitespaces) }
         widths = Array(repeating: nil, count: lines.count)
         var start = 0
         while start < lines.count {

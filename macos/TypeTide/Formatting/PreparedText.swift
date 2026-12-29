@@ -62,6 +62,9 @@ nonisolated struct PreparedText: Sendable {
     let request: String
     let placeholders: Placeholders
     private let content: Content
+    /// The codes that stand for footnote numbers, in the order of the source.
+    let noteTokens: [String]
+    var hasNotes: Bool { !noteTokens.isEmpty }
 
     var isMarkdown: Bool { if case .blocks = content { true } else { false } }
     /// For the cache key: a result with joined lines must never answer a request that keeps them.
@@ -80,9 +83,17 @@ nonisolated struct PreparedText: Sendable {
         var masked = text.replacingOccurrences(of: "\r\n", with: "\n")
         masked = masked.replacing(/(?m)^[ \t]*(`{3,})[^`\n]*\n(?:[\s\S]*?\n)?[ \t]*\1[ \t]*$/) { placeholders.token(for: String($0.0)) }
         masked = masked.replacing(/`[^`\n]+`/) { placeholders.token(for: String($0.0)) }
+        var notes: [String] = []
+        if joinsLines {
+            masked = FootnoteMarks.separate(masked, isWord: isWord) { number in
+                notes.append(placeholders.token(for: FootnoteMarks.mark(number)))
+                return notes.last!
+            }
+        }
+        noteTokens = notes
         masked = Self.maskURLs(masked) { placeholders.token(for: $0) }
         var lines = Self.lines(masked)
-        if joinsLines { lines = Self.joiningWrappedLines(lines, placeholders, isWord) }
+        if joinsLines { lines = Self.joiningWrappedLines(lines, placeholders, notes, isWord) }
         self.joinsLines = joinsLines
         content = .lines(lines)
         request = Self.string(lines)
@@ -133,6 +144,7 @@ nonisolated struct PreparedText: Sendable {
         }
         content = .blocks(masked)
         joinsLines = false
+        noteTokens = []
         request = Markdown.string(masked)
         self.placeholders = placeholders
     }
@@ -159,7 +171,7 @@ nonisolated struct PreparedText: Sendable {
 
     /// PDFs and mail break lines in the middle of a sentence. Those breaks aren't layout, and
     /// translating half sentences reads badly.
-    private static func joiningWrappedLines(_ lines: [TextLine], _ placeholders: Placeholders,
+    private static func joiningWrappedLines(_ lines: [TextLine], _ placeholders: Placeholders, _ notes: [String],
                                             _ isWord: @escaping (String) -> Bool) -> [TextLine] {
         let wrapping = LineWrapping(lines, placeholders: placeholders)
         let hyphenation = Hyphenation(source: lines, isWord: isWord)
@@ -176,6 +188,8 @@ nonisolated struct PreparedText: Sendable {
             }
             if let last = result.last, line.blankLinesBefore == 0, !line.hasMarker, let end = last.text.last,
                (last.text.count >= 40 && (end.isLetter || end == "," || end == "-") && line.text.first?.isLowercase == true)
+                // Some PDF viewers break the line behind every footnote number.
+                || (line.text.first?.isLowercase == true && notes.contains { last.text.hasSuffix($0) })
                 || wrapping.continues(after: index - 1, joined: last.text) {
                 result[result.count - 1].text = end == "-" ? hyphenation.join(last.text, line.text) : last.text + " " + line.text
             } else {
@@ -244,16 +258,16 @@ nonisolated struct PreparedText: Sendable {
         case .blocks: .blocks(Markdown.document(reply))
         }
         let expected = Self.shape(content), found = Self.shape(parsed)
-        guard placeholders.tokens(in: reply).sorted() == placeholders.tokens(in: request).sorted() else { return nil }
+        guard placeholders.tokens(in: withoutNotes(reply)).sorted() == placeholders.tokens(in: withoutNotes(request)).sorted() else { return nil }
         // A single paragraph has no structure to lose.
-        if expected == ["text"] { return placeholders.restore(reply) }
+        if expected == ["text"] { return placeholders.restore(attachingNotes(to: reply, of: request)) }
         guard found.starts(with: expected), allowsNotes || found.count == expected.count else { return nil }
 
         let units = Self.units(parsed)
         let count = self.units.count
-        let translation = compose(Array(units.prefix(count)))
+        let translation = compose(zip(units, self.units).map { attachingNotes(to: $0, of: $1) })
         guard found.count > expected.count else { return translation }
-        return translation + "\n\n" + placeholders.restore(Self.dropping(expected.count, from: parsed))
+        return translation + "\n\n" + placeholders.restore(withoutNotes(Self.dropping(expected.count, from: parsed)))
     }
 
     /// The word list at the end of a reply whose translation part was rejected.
@@ -288,6 +302,20 @@ nonisolated struct PreparedText: Sendable {
                 return block.quote > 0 ? "\(kind)>\(block.quote)" : kind
             }
         }
+    }
+
+    // MARK: Footnote numbers
+
+    func withoutNotes(_ text: String) -> String {
+        FootnoteMarks.strip(text, noteTokens)
+    }
+
+    /// `text`, a translation of `unit`, with exactly the numbers that `unit` has.
+    func attachingNotes(to text: String, of unit: String, guide: String? = nil) -> String {
+        guard hasNotes else { return text }
+        let own = noteTokens.filter(unit.contains)
+        let text = FootnoteMarks.strip(text, noteTokens.filter { !own.contains($0) })
+        return FootnoteMarks.attach(own, to: text, of: unit, guide: guide)
     }
 
     // MARK: One unit at a time

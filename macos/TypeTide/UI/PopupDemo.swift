@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `--demo short|long|sequence|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|icon|prompts|llms --backdrop white|black|purple|colors|pdf [--dark] [--pinned]`
+/// Development only: `--demo short|long|sequence|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|notes|icon|prompts|llms --backdrop white|black|purple|colors|pdf [--dark] [--pinned]`
 /// shows the real popup over its own backdrop window, for screenshots.
 @MainActor
 enum PopupDemo {
@@ -128,6 +128,10 @@ enum PopupDemo {
         case "symbols":
             model.appendTranslation("Gọi $Q_N$ là số truy vấn và $x^2$ là bình phương của $x$. Khi đó $Q_{SQL} \\leq Q_N$, "
                 + "còn $x_i^2 \\rightarrow \\alpha$ với mọi $i$. Dòng này không có ký hiệu nào để so khoảng cách giữa các dòng. Giá vẫn là $5 và $10.")
+            model.finishTranslation()
+        case "notes":
+            model.appendTranslation("Chúng tôi mở rộng kỹ thuật đánh chỉ mục" + FootnoteMarks.mark("9") + " của các hệ thống trước đây. Ý tưởng này cũng có trong tìm kiếm web."
+                + FootnoteMarks.mark("10") + " Dòng này không có số nào để so khoảng cách giữa các dòng, và GPT4 hay MP3 vẫn như cũ.\n" + FootnoteMarks.mark("11") + "https://example.com/papers")
             model.finishTranslation()
         case "symbols-rich":
             model.isMarkdown = true

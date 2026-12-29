@@ -38,7 +38,22 @@ struct FormattedText {
 
     /// The span with its formulas as spans of their own.
     private func reading(_ span: RichDocument.Span) -> [RichDocument.Span] {
-        guard let source, !span.code else { return [span] }
+        guard !span.code else { return [span] }
+        let pieces = isMarkdown ? [] : FootnoteMarks.pieces(of: span.text)
+        if pieces.contains(where: \.isMark) {
+            return pieces.flatMap { piece in
+                var span = span
+                span.text = piece.text
+                guard piece.isMark else { return readingSymbols(span) }
+                span.symbol = SymbolFormula(runs: [.init(text: piece.text, script: 1)], plain: piece.text)
+                return [span]
+            }
+        }
+        return readingSymbols(span)
+    }
+
+    private func readingSymbols(_ span: RichDocument.Span) -> [RichDocument.Span] {
+        guard let source else { return [span] }
         return SymbolScanner.scan(span.text, source: source).map { piece in
             var span = span
             switch piece {

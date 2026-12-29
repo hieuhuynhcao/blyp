@@ -67,7 +67,8 @@ final class TranslationService {
                 if mayRestoreScripts { request.symbolRule = TranslationPrompt.lostScriptsRule }
                 if let prepared {
                     request.formatRules = TranslationPrompt.formatRules(isMarkdown: prepared.isMarkdown,
-                                                                        hasPlaceholders: !prepared.placeholders.values.isEmpty)
+                                                                        hasPlaceholders: !prepared.placeholders.values.isEmpty,
+                                                                        noteTokens: prepared.noteTokens)
                 }
                 /// The raw reply; what is shown meanwhile has code and links back in place.
                 @MainActor func attempt(isRetry: Bool) async throws -> String {
@@ -153,8 +154,9 @@ final class TranslationService {
     private static func translatePieces(of prepared: PreparedText, like base: TranslationRequest,
                                         with provider: TranslationProvider,
                                         progress: (String) -> Void) async throws -> (text: String, isIncomplete: Bool) {
-        let units = prepared.units
-        var results = units, isIncomplete = false
+        // Without footnote numbers, which must not change a sentence or split it.
+        let marked = prepared.units, units = marked.map(prepared.withoutNotes)
+        var results = marked, isIncomplete = false
         func translate(_ texts: [String], isRetry: Bool = false) async throws -> [String] {
             try await provider.translate(texts.map { text in
                 var request = base
@@ -195,6 +197,12 @@ final class TranslationService {
                 }
                 results[index] = texts.joined()
                 if provider.usesPrompt, OutputCheck.looksIncomplete(source: units[index], output: results[index]) { isIncomplete = true }
+            }
+            let noted = batch.filter { marked[$0] != units[$0] }
+            if !noted.isEmpty {
+                for (index, guide) in zip(noted, try await translate(noted.map { marked[$0] })) {
+                    results[index] = prepared.attachingNotes(to: results[index], of: marked[index], guide: guide)
+                }
             }
             let done = start + size < pending.count ? pending[start + size] : units.count
             progress(prepared.compose(Array(results.prefix(done))))

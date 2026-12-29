@@ -1,0 +1,20 @@
+We extend the indexing technique9 that earlier systems introduced and
+apply it to a much larger set of documents. The same idea appears in
+web search.10 Later systems combined it with language models,12
+which made the results easier to read and cheaper to produce for
+everyone.
+In practice most teams follow the original recipe3
+and change only the last step. Our group measured the effect in 2024
+with GPT4 and MP3 files on version 2.5 of the tool.
+The first study of this kind used a simple ranking
+technique9 and reported a clear gain on short
+questions. A second group repeated the
+experiment with newer models,12 although the
+gain was smaller than expected. Nobody has
+explained the difference in full.14 We return to
+this point after the main results have been
+presented to the reader.
+9Smith and Jones, A Survey of Indexing, 2019.
+10See the online appendix for the full list.
+11https://example.com/papers/indexing-survey
+12https://example.org/models
