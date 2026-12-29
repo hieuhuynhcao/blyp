@@ -71,7 +71,7 @@ struct FloatingButtonFace: View {
                 // The first color, the darkest, behind the white letter.
                 .overlay {
                     RadialGradient(stops: [.init(color: colors[0].opacity(0.7), location: 0), .init(color: colors[0].opacity(0.7), location: 0.6),
-                                           .init(color: colors[0].opacity(0), location: 0.95)],
+                                           .init(color: colors[0].opacity(0), location: 0.8)],
                                    center: .center, startRadius: 0, endRadius: Theme.Popup.iconSize / 2)
                 }
         }
