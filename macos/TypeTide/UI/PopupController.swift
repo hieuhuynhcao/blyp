@@ -22,9 +22,14 @@ private final class PopupHostingView: NSHostingView<TranslationPopupView> {
 @MainActor
 final class PopupController: NSObject, NSWindowDelegate {
     static let shared = PopupController()
+    /// Messages such as "nothing was selected" while the translation popup is pinned.
+    static let notices = PopupController()
     private override init() {}
 
     private var panel: NSPanel?
+    private var host: PopupHostingView?
+    private var panelStyle = PopupStyle.glass
+    private var isMessage = false
     private(set) var currentModel: TranslationPopupModel?
     private var clickMonitor: Any?
     private var keyMonitor: Any?
@@ -41,23 +46,32 @@ final class PopupController: NSObject, NSWindowDelegate {
     @discardableResult
     func show(original: String, target: Language, anchor: NSRect, onReplace: (() -> Void)?,
               dismissOnInteraction: Bool = false, expandingFrom source: NSRect? = nil) -> TranslationPopupModel {
-        close()
+        if self === Self.shared { Self.notices.close() }
+        let pin = dismissOnInteraction ? nil : AppSettings.popupPin
+        let staysOpen = pin != nil && panel != nil && !isMessage && panelStyle == AppSettings.popupStyle
+        if !staysOpen { close() }
+        isMessage = dismissOnInteraction
 
         let model = TranslationPopupModel(original: original, target: target)
         model.onReplace = onReplace
         model.onCopy = { [weak model] in model?.result.write(to: .general, plainOnly: $0) }
+        model.popup = self
 
-        let visible = PopupLayout.visibleFrame(for: anchor, in: NSScreen.screens.map(\.visibleFrame))
+        if staysOpen, let pin {
+            replaceContent(with: model, at: pin.frame(in: PopupDisplay.current))
+            return model
+        }
+        let visible = PopupLayout.visibleFrame(for: anchor, in: PopupDisplay.current.map(\.visible))
         let saved = AppSettings.popupSize
         let size = saved ?? NSSize(width: PopupLayout.defaultWidth,
                                    height: automaticHeight(for: model, width: PopupLayout.defaultWidth))
         let placement = PopupLayout.placement(size: size,
                                               reserving: saved?.height ?? PopupLayout.maxAutomaticHeight,
                                               anchor: anchor, visible: visible)
-        targetFrame = placement.frame
+        targetFrame = pin?.frame(in: PopupDisplay.current) ?? placement.frame
         fixedEdge = placement.fixedEdge
 
-        let expands = source != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let expands = source != nil && pin == nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let panel = PopupPanel(contentRect: expands ? source! : targetFrame,
                                styleMask: [.borderless, .nonactivatingPanel, .resizable],
                                backing: .buffered, defer: false)
@@ -80,11 +94,28 @@ final class PopupController: NSObject, NSWindowDelegate {
         panel.orderFrontRegardless()
 
         self.panel = panel
+        self.host = host
+        panelStyle = AppSettings.popupStyle
         currentModel = model
         if expands { move(to: targetFrame) }
         followContent(of: model)
         installMonitors(dismissOnClickOutside: dismissOnInteraction)
         return model
+    }
+
+    /// A pinned popup keeps its window, so nothing flickers. Everything tied to the old text goes with its model.
+    private func replaceContent(with model: TranslationPopupModel, at frame: NSRect) {
+        subscriptions.removeAll()
+        let dismiss = currentModel?.onDismiss
+        currentModel = model
+        dismiss?()
+        host?.rootView = TranslationPopupView(model: model)
+        if settleTask == nil, !isUserResizing, frame != targetFrame {
+            targetFrame = frame
+            panel?.setFrame(frame, display: true)
+        }
+        panel?.orderFrontRegardless()   // hidden while Replace was at work
+        followContent(of: model)
     }
 
     func close() {
@@ -99,6 +130,7 @@ final class PopupController: NSObject, NSWindowDelegate {
         panel?.orderOut(nil)
         panel?.contentView = nil
         panel = nil
+        host = nil
         currentModel = nil
         dismiss?()
     }
@@ -114,10 +146,27 @@ final class PopupController: NSObject, NSWindowDelegate {
     var isKey: Bool { panel?.isKeyWindow == true }
     var frame: NSRect? { panel == nil ? nil : targetFrame }
 
+    // MARK: - Pin
+
+    var isPinned: Bool { !isMessage && AppSettings.popupPin != nil }
+
+    /// Every later translation appears where the popup is now, in this size, or next to its text again.
+    func togglePin() {
+        guard panel != nil, !isMessage else { return }
+        if isPinned { AppSettings.popupPin = nil } else { savePin() }
+    }
+
+    private func savePin() { AppSettings.popupPin = PopupPin(frame: targetFrame, in: PopupDisplay.current) }
+
     // MARK: - Size
 
-    /// Forget the dragged size and follow the content again.
+    /// Forget the dragged size and follow the content again. A pinned popup only takes that size once.
     func useAutomaticSize() {
+        if isPinned, let model = currentModel {
+            let width = PopupLayout.fitted(targetFrame, toHeight: 0, visible: visibleFrame).width
+            move(to: PopupLayout.fitted(targetFrame, toHeight: automaticHeight(for: model, width: width), visible: visibleFrame))
+            return savePin()
+        }
         AppSettings.popupSize = nil
         guard panel != nil else { return }
         targetFrame.size.width = PopupLayout.defaultWidth
@@ -133,12 +182,12 @@ final class PopupController: NSObject, NSWindowDelegate {
             .store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.keepOnScreen() }
+            .sink { [weak self] _ in self?.screensChanged() }
             .store(in: &subscriptions)
     }
 
     private func fitToContent() {
-        guard let panel, let model = currentModel, AppSettings.popupSize == nil,
+        guard let panel, let model = currentModel, AppSettings.popupSize == nil, !isPinned,
               !isUserResizing, settleTask == nil else { return }
         let frame = PopupLayout.resized(targetFrame,
                                         toHeight: automaticHeight(for: model, width: targetFrame.width),
@@ -157,7 +206,7 @@ final class PopupController: NSObject, NSWindowDelegate {
     }
 
     private var visibleFrame: NSRect {
-        PopupLayout.visibleFrame(for: targetFrame, in: NSScreen.screens.map(\.visibleFrame))
+        PopupLayout.visibleFrame(for: targetFrame, in: PopupDisplay.current.map(\.visible))
     }
 
     private var isAnimating = false
@@ -179,6 +228,13 @@ final class PopupController: NSObject, NSWindowDelegate {
         } completionHandler: { [weak self] in
             MainActor.assumeIsolated { self?.isAnimating = false }
         }
+    }
+
+    private func screensChanged() {
+        guard isPinned, let pin = AppSettings.popupPin else { return keepOnScreen() }
+        guard panel != nil, settleTask == nil, !isUserResizing else { return }
+        let frame = pin.frame(in: PopupDisplay.current)
+        if frame != targetFrame { move(to: frame) }
     }
 
     private func keepOnScreen() {
@@ -203,8 +259,9 @@ final class PopupController: NSObject, NSWindowDelegate {
         isUserResizing = false
         targetFrame = panel.frame
         fixedEdge = .top
-        AppSettings.popupSize = panel.frame.size
+        if !isPinned { AppSettings.popupSize = panel.frame.size }
         keepOnScreen()
+        if isPinned { savePin() }
     }
 
     func windowDidMove(_ notification: Notification) {
@@ -221,6 +278,7 @@ final class PopupController: NSObject, NSWindowDelegate {
             self.targetFrame = panel.frame
             self.fixedEdge = .top
             self.keepOnScreen()
+            if self.isPinned { self.savePin() }
             self.fitToContent()
         }
     }

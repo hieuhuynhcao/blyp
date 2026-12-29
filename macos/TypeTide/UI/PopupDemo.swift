@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `--demo short|long|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|icon|prompts|llms --backdrop white|black|colors [--dark]`
+/// Development only: `--demo short|long|sequence|loading|error|warning|apple|rich|rich-stream|symbols|symbols-rich|icon|prompts|llms --backdrop white|black|colors [--dark] [--pinned]`
 /// shows the real popup over its own backdrop window, for screenshots.
 @MainActor
 enum PopupDemo {
@@ -28,6 +28,10 @@ enum PopupDemo {
             fflush(stdout)
             return
         }
+
+        // Never the user's own pin.
+        AppSettings.pinStore = UserDefaults(suiteName: "com.hansel.blyp.demo") ?? .standard
+        AppSettings.popupPin = nil
 
         let visible = NSScreen.main?.visibleFrame ?? .zero
         let area = NSRect(x: visible.midX - 280, y: visible.midY - 270, width: 560, height: 540)
@@ -57,6 +61,7 @@ enum PopupDemo {
         } else {
             present(state, anchor: anchor, from: nil)
         }
+        if arguments.contains("--pinned") { PopupController.shared.togglePin() }
     }
 
     private static func present(_ state: String, anchor: NSRect, from icon: NSRect?) {
@@ -72,6 +77,18 @@ enum PopupDemo {
         let sentence = "Mô hình tổng hợp gồm các bảng sau. Bộ lọc phải tải từ bộ nhớ đệm. "
         switch state {
         case "short": model.appendTranslation("Bạn nên dùng chế độ lưu trữ nào cho Date và Product?"); model.finishTranslation()
+        case "sequence":
+            // 20 texts in a pinned popup, to look for flicker.
+            Task { @MainActor in
+                for index in 1...20 {
+                    let model = PopupController.shared.show(original: "Original \(index). " + sentence, target: .vietnamese, anchor: anchor, onReplace: {})
+                    model.onPromptChange = { model.prompt = $0 }
+                    model.onRetry = {}
+                    try? await Task.sleep(for: .milliseconds(250))
+                    model.appendTranslation("Bản dịch \(index). " + String(repeating: sentence, count: index % 6 + 1)); model.finishTranslation()
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+            }
         case "long": model.appendTranslation(String(repeating: sentence, count: 30)); model.finishTranslation()
         case "warning":
             model.appendTranslation("Dual"); model.finishTranslation()

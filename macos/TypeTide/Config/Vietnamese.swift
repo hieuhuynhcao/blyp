@@ -2,6 +2,9 @@
 nonisolated enum Vietnamese {
     static let strings: [String: String] = [
         "Unknown": "Không rõ",
+        "Pin: always show the popup in this place": "Ghim: luôn hiện bảng ở vị trí này",
+        "Unpin: show near the selected text": "Bỏ ghim: hiện gần chỗ bôi đen",
+        "The window is pinned: it keeps its place and size": "Bảng đang ghim: giữ nguyên vị trí và cỡ",
         "Accessibility Permission Needed…": "Cần cấp quyền Accessibility…",
         "Blyp needs the Accessibility permission": "Blyp cần quyền Trợ năng (Accessibility)",
         "Without it, Blyp can’t read or replace text. The permission can be lost after an update.":

@@ -5,6 +5,7 @@ struct AppearanceSettingsView: View {
     @AppStorage(AppSettings.Keys.popupSheetOpacity) private var sheetOpacity = Theme.Popup.defaultSheetOpacity
     @AppStorage(AppSettings.Keys.popupFontSize) private var fontSize = Theme.Popup.defaultFontSize
     @AppStorage(AppSettings.Keys.popupSize) private var popupSize: String?
+    @AppStorage(AppSettings.Keys.popupPin, store: AppSettings.pinStore) private var pin: String?
 
     var body: some View {
         Form {
@@ -31,9 +32,9 @@ struct AppearanceSettingsView: View {
             Section {
                 Stepper(tr("Text size: %@ pt", "\(Int(fontSize))"), value: $fontSize, in: Theme.Popup.fontSizes, step: 1)
                 HStack {
-                    Text(popupSize == nil ? tr("Window size follows the text") : tr("Window size is the one you dragged"))
+                    Text(pin != nil ? tr("The window is pinned: it keeps its place and size") : popupSize == nil ? tr("Window size follows the text") : tr("Window size is the one you dragged"))
                     Spacer()
-                    Button(tr("Use Automatic Size")) { popupSize = nil }.disabled(popupSize == nil)
+                    Button(tr("Use Automatic Size")) { popupSize = nil }.disabled(popupSize == nil || pin != nil)
                 }
             } header: {
                 SettingsSectionHeader(symbol: "textformat.size", color: .blue, title: tr("Text and size"))

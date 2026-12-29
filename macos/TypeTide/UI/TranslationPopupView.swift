@@ -47,6 +47,8 @@ final class TranslationPopupModel: ObservableObject {
     var onProfileChange: ((LLMProfile) -> Void)?
     /// 弹窗关闭时取消仍在进行的请求
     var onDismiss: (() -> Void)?
+    /// Where this is shown.
+    weak var popup: PopupController?
     /// From the click on Replace until the popup closes or comes back.
     var isReplacing = false
 
@@ -98,6 +100,7 @@ struct TranslationPopupView: View {
     private let isGlass = AppSettings.popupStyle == .glass
     @AppStorage(AppSettings.Keys.popupSheetOpacity) private var sheetOpacity = Theme.Popup.defaultSheetOpacity
     @AppStorage(AppSettings.Keys.popupFontSize) private var fontSize = Theme.Popup.defaultFontSize
+    @AppStorage(AppSettings.Keys.popupPin, store: AppSettings.pinStore) private var pin: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copied = false
     @State private var appeared = false
@@ -114,6 +117,7 @@ struct TranslationPopupView: View {
         .modifier(PopupFrame(isGlass: isGlass))
         .tint(Theme.accent)
         .onAppear { withAnimation(.easeOut(duration: Theme.Popup.motion)) { appeared = true } }
+        .onChange(of: ObjectIdentifier(model)) { copied = false }   // another text in a pinned popup
     }
 
     // MARK: Header
@@ -134,9 +138,10 @@ struct TranslationPopupView: View {
                     .accessibilityLabel(tr("Translating"))
             }
             Spacer(minLength: 0)
+            if model.onPromptChange != nil { pinButton }
             moreMenu
             iconButton("xmark", label: tr("Close translation"), help: tr("Close (Esc)")) {
-                PopupController.shared.close()
+                model.popup?.close()
             }
         }
         .padding(.leading, 14)
@@ -222,13 +227,28 @@ struct TranslationPopupView: View {
         }
     }
 
+    private var pinButton: some View {
+        let isPinned = pin != nil
+        let label = isPinned ? tr("Unpin: show near the selected text") : tr("Pin: always show the popup in this place")
+        return Button { model.popup?.togglePin() } label: {
+            Image(systemName: isPinned ? "pin.fill" : "pin")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(isPinned ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .frame(width: 22, height: 22)
+                .background(isPinned ? Theme.accent : .clear, in: .circle)
+        }
+        .buttonStyle(PopupIconButtonStyle())
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
     private var moreMenu: some View {
         Menu {
             Button(tr("Copy as Plain Text")) { model.onCopy?(true) }
                 .disabled(model.phase != .complete)
             Divider()
-            Button(tr("Automatic Size")) { PopupController.shared.useAutomaticSize() }
-                .disabled(AppSettings.popupSize == nil)
+            Button(tr("Automatic Size")) { model.popup?.useAutomaticSize() }
+                .disabled(AppSettings.popupSize == nil && pin == nil)
             Divider()
             Button(tr("Settings…")) { SettingsOpener.open() }
         } label: {
@@ -275,6 +295,7 @@ struct TranslationPopupView: View {
                     .font(.system(size: 13))
                     .padding(Theme.Popup.textInset.width)
                 }
+                .id(ObjectIdentifier(model))
             } else {
                 let waiting = model.translation.isEmpty
                 VStack(spacing: 0) {
@@ -282,7 +303,8 @@ struct TranslationPopupView: View {
                     TranslationTextView(text: waiting ? .init(string: model.original) : model.result,
                                         fontSize: fontSize,
                                         color: waiting ? Theme.Popup.secondaryText : Theme.Popup.text,
-                                        label: waiting ? tr("Original text, translating") : tr("Translation"))
+                                        label: waiting ? tr("Original text, translating") : tr("Translation"),
+                                        owner: ObjectIdentifier(model))
                 }
             }
         }

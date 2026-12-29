@@ -8,6 +8,8 @@ struct TranslationTextView: NSViewRepresentable {
     let fontSize: Double
     let color: NSColor
     let label: String
+    /// Another owner means another text, which is read from its start.
+    var owner: ObjectIdentifier?
 
     final class Coordinator {
         var text = ""
@@ -17,6 +19,7 @@ struct TranslationTextView: NSViewRepresentable {
         var lastBlock = 0
         var fontSize = 0.0
         var color: NSColor?
+        var owner: ObjectIdentifier?
     }
 
     /// Lets a drag select text even when the panel isn't the key window yet.
@@ -101,7 +104,8 @@ struct TranslationTextView: NSViewRepresentable {
         let old = context.coordinator
         let visible = text.visible, hasFormulas = text.formulaSpans != nil
         let attributes = Self.attributes(fontSize: fontSize, color: color)
-        let extendsOld = !old.text.isEmpty && visible.hasPrefix(old.text)
+        let isNew = owner != old.owner
+        let extendsOld = !isNew && !old.text.isEmpty && visible.hasPrefix(old.text)
             && text.isMarkdown == old.isMarkdown && color == old.color
         textView.copiesFormatting = text.isMarkdown
 
@@ -136,7 +140,7 @@ struct TranslationTextView: NSViewRepresentable {
         func didReplaceText() {
             // AppKit only redraws the new lines, so a longer old text would stay visible right below them.
             textView.needsDisplay = true
-            if color != old.color {
+            if color != old.color || isNew {
                 // The insertion point follows new text; keep the reader at the start.
                 textView.setSelectedRange(NSRange(location: 0, length: 0))
                 scroll.contentView.scroll(to: .zero)
@@ -147,6 +151,7 @@ struct TranslationTextView: NSViewRepresentable {
         old.isMarkdown = text.isMarkdown
         old.fontSize = fontSize
         old.color = color
+        old.owner = owner
         textView.setAccessibilityLabel(label)
     }
 }

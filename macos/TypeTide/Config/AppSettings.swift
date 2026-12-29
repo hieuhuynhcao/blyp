@@ -175,6 +175,7 @@ enum AppSettings {
         static let popupSheetOpacity = "popupSheetOpacity"
         static let popupFontSize = "popupFontSize"
         static let popupSize = "popupSize"
+        static let popupPin = "popupPin"
         static let skipApps = "appSkipList"
         static let showsInDock = "showsInDock"
         static let hasCompletedFirstLaunch = "hasCompletedFirstLaunch"
@@ -252,6 +253,15 @@ enum AppSettings {
         }
         set { d.set(newValue.map(NSStringFromSize), forKey: Keys.popupSize) }
     }
+
+    /// The place every translation appears in; nil means next to the selection.
+    static var popupPin: PopupPin? {
+        get { pinStore.string(forKey: Keys.popupPin).flatMap(PopupPin.init(stored:)) }
+        set { pinStore.set(newValue?.stored, forKey: Keys.popupPin) }
+    }
+    /// Tests and the demo use one of their own: a pin the user has set would move every popup they open.
+    static var pinStore: UserDefaults = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+        ? .standard : UserDefaults(suiteName: "com.hansel.blyp.tests") ?? .standard
 
     /// 跳过列表兼容现有逗号分隔存储；匹配应用名、bundle id 或 .app 名称。
     static var skipApps: [String] {

@@ -153,8 +153,10 @@ final class TriggerController {
     func presentCaptureFailure(_ message: String) {
         let mouse = NSEvent.mouseLocation
         let anchor = NSRect(x: mouse.x, y: mouse.y, width: 1, height: 1)
-        let model = PopupController.shared.show(original: tr("No selection"), target: nativeLanguage,
-                                                anchor: anchor, onReplace: nil, dismissOnInteraction: true)
+        // Next to the pointer, without taking the place of a pinned translation.
+        let popup: PopupController = AppSettings.popupPin == nil ? .shared : .notices
+        let model = popup.show(original: tr("No selection"), target: nativeLanguage,
+                               anchor: anchor, onReplace: nil, dismissOnInteraction: true)
         model.failTranslation(message)
     }
 

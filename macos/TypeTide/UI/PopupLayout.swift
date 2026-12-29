@@ -55,4 +55,12 @@ enum PopupLayout {
         let y = fixedEdge == .top ? frame.maxY - height : frame.minY
         return clamped(NSRect(x: frame.minX, y: y, width: frame.width, height: height), in: visible)
     }
+
+    /// The automatic size for a pinned popup: its top left corner stays, so there may be less room.
+    static func fitted(_ frame: NSRect, toHeight height: CGFloat, visible: NSRect) -> NSRect {
+        let width = min(defaultWidth, visible.maxX - margin - frame.minX)
+        let height = min(height, frame.maxY - margin - visible.minY)
+        let size = NSSize(width: max(width, minSize.width), height: max(height, minSize.height))
+        return clamped(NSRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height), in: visible)
+    }
 }
